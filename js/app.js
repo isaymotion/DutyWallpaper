@@ -697,7 +697,7 @@
   function devName(id) { var hit = PHONES.concat(TABLETS).filter(function (p) { return p[0] === id; })[0]; return hit ? hit[1] : 'Phone'; }
   function devSize(id) { return parseInt(id, 10) ? id.split('x').map(function (x) { return parseInt(x, 10); }) : [1290, 2796]; }
   function topPct(c, id) { var v = +(c.tops || {})[id]; return v >= 12 && v <= 45 ? v : 26; }   // tablets: clock space, per cent of the screen height
-  var DEF = { name: 'Navarro', label: 'First year', sub: 'MMWGH PPMH', notes: 'Clock in 7:00 AM (8:00 AM for a Saturday or Sunday 24-hour duty).\n8-hour duty ends at 5:00 PM. 24-hour duty ends at 5:00 PM the next day, or 8:00 AM when the next day is a Saturday or Sunday.', wkStart: '7:00 AM', weStart: '8:00 AM', end: '5:00 PM', weOut: '8:00 AM', consAll: true, partners: false, phone: '1290x2796', mode: 'lock', top: 800, bottom: 330, topColor: '#000000', guides: true, n: 7, start: '', fit: 'both', view: 'week', pv: 'p', tops: {}, devs: [], bweeks: '4' };
+  var DEF = { name: 'Navarro', label: 'First year', sub: 'MMWGH PPMH', notes: 'Clock in 7:00 AM (8:00 AM for a Saturday or Sunday 24-hour duty).\n8-hour duty ends at 5:00 PM. 24-hour duty ends at 5:00 PM the next day, or 8:00 AM when the next day is a Saturday or Sunday.', wkStart: '7:00 AM', weStart: '8:00 AM', end: '5:00 PM', weOut: '8:00 AM', consAll: true, consAct: true, partners: false, phone: '1290x2796', mode: 'lock', top: 800, bottom: 330, topColor: '#000000', guides: true, n: 7, start: '', fit: 'both', view: 'week', pv: 'p', tops: {}, devs: [], bweeks: '4' };
   var POST = { pre: 'OPU', duty: 'ACIU/Admitting', from: 'Wards', off: '' };
   function cfg() { var c = store.get('cfg', {}), o = {}; Object.keys(DEF).forEach(function (k) { o[k] = has(c, k) ? c[k] : DEF[k]; }); if (!o.start) o.start = monday(new Date()); if (o.sub === 'MMWGH PPMH 3rd Batch') o.sub = DEF.sub; return o; }   // the old default second line, also when it was saved
   function setCfg(k, v) { var c = store.get('cfg', {}); c[k] = v; store.set('cfg', c); }
@@ -779,16 +779,21 @@
 
   /* ----- Roster screenshot: one row per doctor, read on the device by colour (js/grid.js) ----- */
   var G = null, CYCLE = ['B', 'P', 'R', 'Y', 'x', ''], CTXT = { B: '24', P: '16', R: '8', Y: 'Act', x: 'X', o: '?', '': '–' };
-  function rosterCfg() { var r = store.get('roster', {}); return { names: r.names || '', cons: has(r, 'cons') ? r.cons : 12, row: has(r, 'row') ? r.row : -1 }; }
+  function rosterCfg() { var r = store.get('roster', {}); return { names: r.names || '', cons: has(r, 'cons') ? r.cons : 12, row: has(r, 'row') ? r.row : -1, notes: r.notes || {} }; }   // notes: {'2027-01': the Notes/Remarks text of that month}
+  function monthNotes(ym) { return rosterCfg().notes[ym] || ''; }
+  function setMonthNotes(ym, text) { var all = {}, old = rosterCfg().notes; Object.keys(old).forEach(function (k) { all[k] = old[k]; }); if (text.trim()) all[ym] = text; else delete all[ym]; setRoster('notes', all); }
+  function ymOf(y, m) { return y + '-' + (m < 9 ? '0' : '') + (m + 1); }
   function setRoster(k, v) { var r = rosterCfg(); r[k] = v; store.set('roster', r); }
   function namesList() { return rosterCfg().names.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
   function gridCard() {
-    var r = rosterCfg(), t = new Date(), m = new Date(t.getFullYear(), t.getMonth() + (t.getDate() > 20 ? 1 : 0), 1), n = namesList().length;
+    var r = rosterCfg(), t = new Date(), m = new Date(t.getFullYear(), t.getMonth() + (t.getDate() > 20 ? 1 : 0), 1), n = namesList().length, nt = monthNotes(ymOf(m.getFullYear(), m.getMonth()));
     return '<h2>Use a screenshot of the monthly roster</h2><div class="card stackf" id="gr-card"><p class="lead">For the table with one row per doctor and one column per day. The colours are read on this device: blue is 24 hours, purple 16, red 8, yellow other activities. The picture is not sent anywhere.</p>' +
       '<div class="two"><label class="fld" for="gr-month"><span>Month of the table</span><input type="month" id="gr-month" value="' + m.getFullYear() + '-' + (m.getMonth() < 9 ? '0' : '') + (m.getMonth() + 1) + '"></label>' +
       '<label class="fld" for="gr-cons"><span>Consultant rows at the top</span><input type="number" id="gr-cons" min="0" max="60" inputmode="numeric" value="' + esc(r.cons) + '"></label></div>' +
       '<details class="more" id="gr-nm"' + (n ? '' : ' open') + '><summary>Names in the table (<span id="gr-count">' + n + '</span> saved)</summary><p>One per line, from the first row to the last, as written in the table. They stay on this device and are used to name who is on duty with you. Without them, people are shown as row numbers.</p>' +
       '<label class="sr-only" for="gr-names">Names in the table</label><textarea id="gr-names" rows="6" spellcheck="false" autocapitalize="words" placeholder="Juan A. Dela Cruz, MD">' + esc(r.names) + '</textarea></details>' +
+      '<details class="more" id="gr-rm"' + (nt ? ' open' : '') + '><summary>Notes under the table: activities and on call</summary><p>Type or paste the lines of the Notes/Remarks box for this month, one per line. They name your yellow days, add holidays, and say which consultant is on call. On iPhone, open the screenshot in Photos, press and hold the writing, tap Select All, then Copy, and paste it here.</p>' +
+      '<label class="sr-only" for="gr-notes">Notes under the table</label><textarea id="gr-notes" rows="6" spellcheck="false" placeholder="Jan 8-10: Residency Bootcamp&#10;Jan 11 - Foundation Day (Non-working holiday)&#10;On-Call for Weekends, Holidays, Events:&#10;Jan 2 - Dr. Santos&#10;Jan 9 &amp; 21 - Dr. Garcia">' + esc(nt) + '</textarea></details>' +
       '<div class="acts"><label class="btn btn--solid" for="gr-img">Choose screenshot</label><input class="sr-only" type="file" id="gr-img" accept="image/*"></div></div>';
   }
   function loadGrid(file) {
@@ -841,7 +846,19 @@
     function callout() { return warn.length ? '<div class="callout callout--caution"><p class="callout__title">Check these</p>' + warn.map(esc).join('<br>') + '</div>' : ''; }
     if (G.me < 0) { out.innerHTML = '<section class="card stackf">' + callout() + pick + '</section>'; say('Found ' + g.cells.length + ' rows. Choose your row.'); return; }
     var mon = new Date(G.y, G.m, 1).toLocaleDateString('en-US', { month: 'short' }), cons = Math.max(0, Math.min(g.cells.length, +rosterCfg().cons || 0));
-    var r = G.r = P.roster(G.cells, { year: G.y, month: G.m, me: G.me, cons: cons, names: names, all: cfg().consAll }), mine = G.cells[G.me], act = actRuns();
+    var rem = P.remarks(monthNotes(ymOf(G.y, G.m)), G.m), hasRem = rem.acts.length || Object.keys(rem.oncall).length;
+    var r = G.r = P.roster(G.cells, { year: G.y, month: G.m, me: G.me, cons: cons, names: names, all: cfg().consAll, act: cfg().consAct, rem: rem, myName: cfg().name }), mine = G.cells[G.me], act = actRuns();
+    function runLabel(x) {       // the activity of a run of yellow days, when the notes give one name for all of it
+      if (G.labels[x[0]] !== undefined) return G.labels[x[0]];
+      var got = r.entries.filter(function (e) { var d = +e.iso.slice(8) - 1; return d >= x[0] && d <= x[1]; }).map(function (e) { return e.act; });
+      return got.length && got.every(function (a) { return a === got[0]; }) ? got[0] : '';
+    }
+    function dlist(a) { var o = [], i = 0; while (i < a.length) { var j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; o.push(j > i ? a[i] + '–' + a[j] : '' + a[i]); i = j + 1; } return mon + ' ' + o.join(', '); }
+    var notesHtml = !hasRem && !rem.skipped.length ? '' : '<h2 class="gh">From the notes</h2><ul class="dlist nlist">' + rem.acts.map(function (a) {
+        var mineD = r.entries.filter(function (e) { return a.days.indexOf(+e.iso.slice(8)) >= 0 && (a.holiday ? e.hol === a.label : e.act === a.label); }).map(function (e) { return +e.iso.slice(8); });
+        return '<li><span><b>' + esc(dlist(a.days)) + '</b> ' + esc(a.label) + (a.who ? ' (' + esc(a.who.join(', ')) + ')' : '') + '<small>' + (a.holiday ? 'Holiday: added to that day as an event.' : mineD.length ? 'Yours: named on ' + esc(dlist(mineD)) + '.' : 'Not in your row, so not on your wallpaper.') + '</small></span></li>';
+      }).join('') + (Object.keys(rem.oncall).length ? '<li><span><b>On call</b><small>' + esc(Object.keys(rem.oncall).map(function (d) { return mon + ' ' + d + ' ' + rem.oncall[d].join(', '); }).join('; ')) + '</small></span></li>' : '') + '</ul>' +
+      (rem.skipped.length ? '<p class="muted">Not understood, left out: ' + esc(rem.skipped.join(' | ')) + '</p>' : '');
     if (r.unread.length) warn.push((r.unread.length === 1 ? 'Day ' : 'Days ') + r.unread.join(', ') + ': the cell has writing but no duty colour, such as on call or leave. It is left empty. Tap the day if it should be a duty.');
     var b = g.rows[G.me], first = new Date(G.y, G.m, 1).getDay(), cal = '';
     ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].forEach(function (x) { cal += '<span class="gdow" aria-hidden="true">' + x + '</span>'; });
@@ -854,13 +871,14 @@
       '<div class="shot shot--fit"><img src="' + stripURL() + '" alt="The dates and your row from the picture, enlarged"></div>' +
       '<p class="lead">Compare each day with the picture. Tap a day to change it.</p><div class="gcal">' + cal + '</div>' +
       '<p>This adds up to <b>' + r.total + '</b> working days (24 hours counts as 3, 16 as 2, 8 as 1). The Total column in the picture: <img class="gtot" src="' + cropURL(g.right + 2, b.y0, g.right + 5 * g.cw, b.y1, 3) + '" alt="Total column"></p>' +
-      act.runs.map(function (x) { return field('gl-' + x[0], mon + ' ' + (x[0] + 1) + (x[1] > x[0] ? '–' + (x[1] + 1) : '') + ' is yellow. What is the activity?', G.labels[x[0]] || '', 'data-run="' + x[0] + '" placeholder="e.g. Residency Bootcamp"'); }).join('') +
+      act.runs.map(function (x) { return field('gl-' + x[0], mon + ' ' + (x[0] + 1) + (x[1] > x[0] ? '–' + (x[1] + 1) : '') + ' is yellow. What is the activity?', runLabel(x), 'data-run="' + x[0] + '" placeholder="e.g. Residency Bootcamp"'); }).join('') + notesHtml +
       '<h2 class="gh">Who is on duty with you</h2>' + (names.length ? '' : '<p class="muted">Add the names in the list above to see names here.</p>') +
-      (shown.some(function (e) { return e.oc; }) ? '<p class="muted">On call is a consultant\u2019s white cell with writing wider than an X. The app cannot tell on call from leave. Check the picture; after adding, open the day in Schedule to correct it.</p>' : '') +
+      (shown.some(function (e) { return e.oc; }) ? '<p class="muted">' + (Object.keys(rem.oncall).length ? 'On call follows your notes for the consultants named there. For any other consultant it is a white cell with writing, which can also be leave: check the picture.' : 'On call is a consultant\u2019s white cell with writing wider than an X. The app cannot tell on call from leave. Paste the notes under the table above to fix this, or check the picture; after adding, open the day in Schedule to correct it.') + '</p>' : '') +
       (shown.length ? '<ul class="dlist">' + shown.map(function (e) {
         return '<li>' + chip(e) + '<span><b>' + esc(nice(e.iso)) + '</b> ' + esc(W.TYPES[e.type][0]) + '<small>' + esc(autoTime(e.iso, e.type, e.nextOff)) + '</small>' + (e.type === 'h24' || e.type === 'h16' ? '<small>' + esc(e.with ? 'With: ' + e.with : 'No resident on 24 or 16 hours with you') + '</small>' : '') + '<small>' + esc(e.cons ? 'Consultants: ' + e.cons : 'No consultant on duty') + '</small>' + (e.oc ? '<small>On call: ' + esc(e.oc) + '</small>' : '') + '</span></li>';
       }).join('') + '</ul>' : '<p class="muted">No 24-hour or 16-hour duty in your row.</p>') +
       '<label class="chk" for="gr-all"><input type="checkbox" id="gr-all"' + (cfg().consAll ? ' checked' : '') + '> List consultants on my 8-hour and activity days too</label>' +
+      '<label class="chk" for="gr-act"><input type="checkbox" id="gr-act"' + (cfg().consAct ? ' checked' : '') + '> List consultants who are on another activity (yellow)</label>' +
       '<div class="acts"><button type="button" class="btn btn--solid" id="gr-add">Add to my schedule</button></div></section>';
   }
   async function addGrid() {
@@ -870,7 +888,9 @@
     all = days();
     es.forEach(function (e) {
       var d = +e.iso.slice(8) - 1;
-      all[e.iso] = { type: e.type, post: e.type === 'act' ? (G.labels[act.of[d]] || '').trim() : '', time: e.type === 'off' ? '' : autoTime(e.iso, e.type, e.nextOff), with: e.with, cons: e.cons, oc: e.oc, ev: (all[e.iso] || {}).ev || [] };
+      var ev = evs(all[e.iso]);                         // a holiday from the notes becomes an event, once
+      if (e.hol && ev.length < 2 && !ev.some(function (v) { return v.title === e.hol; })) ev.push({ title: e.hol, time: '', note: '', color: 'navy' });
+      all[e.iso] = { type: e.type, post: e.type === 'act' ? ((G.labels[act.of[d]] || '').trim() || e.act || '') : '', time: e.type === 'off' ? '' : autoTime(e.iso, e.type, e.nextOff), with: e.with, cons: e.cons, oc: e.oc, ev: ev };
     });
     store.set('days', all); setRoster('row', G.me);
     var a = P.iso(new Date(G.y, G.m, 1)), z = P.iso(new Date(G.y, G.m, G.n)), now = monday(new Date());
@@ -885,6 +905,9 @@
       setRoster('names', e.target.value); $('gr-count').textContent = namesList().length;
       clearTimeout(nt); nt = setTimeout(function () { if (!G) return; var me = P.findRow(namesList(), cfg().name); if (G.me < 0 && me >= 0 && me < G.cells.length) G.me = me; paintGrid(); }, 700);
     });
+    function ymNow() { var mv = ($('gr-month').value || '').split('-'); return +mv[0] && +mv[1] ? ymOf(+mv[0], +mv[1] - 1) : ''; }
+    $('gr-notes').addEventListener('input', function (e) { var ym = ymNow(); if (!ym) return; setMonthNotes(ym, e.target.value); clearTimeout(nt); nt = setTimeout(function () { if (G) paintGrid(); }, 700); });
+    $('gr-month').addEventListener('change', function () { var ym = ymNow(); if (ym) $('gr-notes').value = monthNotes(ym); });
     var out = $('im-out');
     out.addEventListener('click', function (e) {
       var b = e.target.closest('.gday');
@@ -895,6 +918,7 @@
       if (!G) return;
       if (e.target.id === 'gr-row') { G.me = +e.target.value; if (G.me >= 0) setRoster('row', G.me); paintGrid(); }
       else if (e.target.id === 'gr-all') { setCfg('consAll', e.target.checked); paintGrid(); }
+      else if (e.target.id === 'gr-act') { setCfg('consAct', e.target.checked); paintGrid(); }
     });
     out.addEventListener('input', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-run'); if (G && k !== null && k !== undefined) G.labels[+k] = e.target.value; });
   }
@@ -1202,7 +1226,7 @@
     });
   };
   SEARCH_INDEX.push(
-    { title: 'Add schedule', text: 'Use a screenshot of the monthly roster, paste the duty table from Google Sheets or Excel, open a CSV file, or read a photo with Claude. Duty mates and consultants on duty.', href: '#/import', kind: 'Screen' },
+    { title: 'Add schedule', text: 'Use a screenshot of the monthly roster, paste the duty table from Google Sheets or Excel, open a CSV file, or read a photo with Claude. Duty mates and consultants on duty. Notes and remarks under the table: other activities, yellow days, holidays, on call for weekends, holidays and events.', href: '#/import', kind: 'Screen' },
     { title: 'Schedule', text: 'Edit days, duties, posts, times, who you are with, events, didactics, exams. Fill the duty rotation.', href: '#/schedule', kind: 'Screen' },
     { title: 'Wallpaper', text: 'Preview and save the lock screen picture for a phone or a tablet (iPad, Redmi Pad, Android tablets). Upright, sideways or both ways, 4 weeks on one picture, several pictures at once for the next 4 weeks and for all your devices. Clock space, name, notes, colours, usual duty hours.', href: '#/wallpaper', kind: 'Screen' });
   if (inClaude) {

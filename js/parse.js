@@ -149,7 +149,7 @@
   }
 
   /* ----- Roster grid: one row per doctor, one column per day (cells from js/grid.js) ----- */
-  var CODE = { B: 'h24', P: 'h16', R: 'h8', Y: 'act', x: 'off' }, HRS = { B: '24h', P: '16h', R: '8h', Y: 'act' }   /* a consultant on yellow (another activity) is listed as "Surname act" */;
+  var CODE = { B: 'h24', P: 'h16', R: 'h8', Y: 'act', x: 'off' }, HRS = { B: '24h', P: '16h', R: '8h' };
   function surname(full) {
     var w = clean(String(full).replace(/^\s*\d+[.)]?\s+/, '').replace(/,?\s*\b(M\.?D\.?|R\.?N\.?|DPBP|FPPA|DPBPN)\b\.?/gi, '')).replace(/,\s*$/, '').split(' ').filter(Boolean);
     var suf = '';
@@ -164,30 +164,85 @@
     p.forEach(function (x) { var k = norm(x.last); n[k] = (n[k] || 0) + 1; });
     return p.map(function (x, i) { return !x.last ? 'Row ' + (i + 1) : n[norm(x.last)] > 1 && x.first ? x.first + '. ' + x.last : x.last; });
   }
+  /* The Notes/Remarks under the roster, typed or pasted as text. month 0-11.
+     "Jan 8-10: Residency Bootcamp"  "Jan 11-13: Training (Drs. A. Santos, Neuro, Garcia)"  "Jan 11 - Foundation Day (Non-working holiday)"
+     and, after a line with the words On-Call:  "Jan 8 & 22 - Dr. Santos"
+     -> { acts:[{days:[1..31], label, who:[names] or null, holiday}], oncall:{day:[names]}, skipped:[lines not understood] } */
+  var MON3 = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  function remarks(text, month) {
+    var out = { acts: [], oncall: {}, skipped: [] }, onc = false;
+    String(text || '').replace(/\r/g, '').split('\n').forEach(function (raw) {
+      var line = clean(raw).replace(/^[-•*·]\s*/, ''); if (!line) return;
+      var m = /^([A-Za-z]{3,9})\.?\s*(\d{1,2}(?:\s*(?:[-–—]|to|&|,|and)\s*\d{1,2})*)\s*[:\-–—]\s*(.+)$/i.exec(line);
+      if (!m) { if (/on[\s-]*call/i.test(line)) onc = true; else if (!/notes|remarks|duty\s*\(|other activities|^\d+$/i.test(line)) out.skipped.push(line); return; }
+      if (MON3.indexOf(m[1].slice(0, 3).toLowerCase()) !== month) { out.skipped.push(line); return; }
+      var days = [];
+      m[2].split(/\s*(?:&|,|and)\s*/i).forEach(function (part) {
+        var r = part.split(/\s*(?:[-–—]|to)\s*/i).map(Number), a = r[0], b = r.length > 1 ? r[r.length - 1] : r[0];
+        for (var d = a; d <= b && d <= 31; d++) if (d >= 1 && days.indexOf(d) < 0) days.push(d);
+      });
+      var rest = clean(m[3]);
+      if (onc) {
+        var who = rest.replace(/\b(drs?|dra|doc)\b\.?\s*/gi, '').split(/\s*(?:,|&|\band\b)\s*/i).map(clean).filter(Boolean);
+        days.forEach(function (d) { out.oncall[d] = (out.oncall[d] || []).concat(who); });
+        return;
+      }
+      var p = /^(.*?)\s*\(\s*(?:drs?|dra|doctors?)\b\.?\s*([^)]*)\)\s*$/i.exec(rest);
+      out.acts.push({ days: days, label: p ? clean(p[1]) : rest, who: p ? p[2].split(/\s*(?:,|&|\band\b)\s*/i).map(clean).filter(Boolean) : null, holiday: /holiday/i.test(rest) });
+    });
+    return out;
+  }
+  /* Is "R. Reyes", "Dr. Reyes" or "De Leon" from the notes this person of the names list? */
+  function isPerson(full, nm) {
+    var s = surname(full), L = norm(s.last), q = norm(String(nm).replace(/^\s*(drs?|dra|doc)\b\.?\s*/i, '')), m = /^([a-z])\s+(.+)$/.exec(q);
+    if (!L || !q) return false;
+    return q === L || (!!m && m[2] === L && norm(s.first).charAt(0) === m[1]);
+  }
   function findRow(names, name) { var hit = -1; names.forEach(function (x, i) { if (hit < 0 && name && same(surname(x).last, name)) hit = i; }); return hit; }
   /* o: {year, month (0-11), me (row index), cons (number of consultant rows), names:[...], all (also list consultants on 8 h and activity days)}
      -> { entries:[{iso,code,type,with,cons,oc,nextOff}], total, unread:[day numbers], warnings }
      with: residents on 24 h or 16 h, only on my own 24 h and 16 h days. cons: consultants on duty, with hours.
-     oc: consultants whose white cell has wide writing (on call; the reader cannot tell it from leave). */
+     oc: consultants whose white cell has wide writing (on call; the reader cannot tell it from leave).
+     o.rem (from remarks()): a consultant named in its on-call list is on call on the listed days only, also when the cell is yellow;
+     their other white cells with writing are leave and are not listed. Consultants never named there keep the rule above.
+     Entries then also carry act (the activity of my yellow day) and hol (a holiday that day).
+     o.act === false leaves out consultants on yellow. They are listed after the others as "Activity: A, B". */
   function roster(cells, o) {
-    var out = { entries: [], total: 0, unread: [], warnings: [] }, mine = cells[o.me] || [], label = shortNames(cells.map(function (_, i) { return (o.names || [])[i] || ''; }));
+    var out = { entries: [], total: 0, unread: [], warnings: [] }, mine = cells[o.me] || [], names = cells.map(function (_, i) { return (o.names || [])[i] || ''; }), label = shortNames(names);
+    var rem = o.rem || null, covered = {}, me = names[o.me] || o.myName || '';
+    function consRow(nm) { for (var i = 0; i < o.cons && i < cells.length; i++) if (i !== o.me && names[i] && isPerson(names[i], nm)) return i; return -1; }
+    if (rem) Object.keys(rem.oncall).forEach(function (d) { rem.oncall[d].forEach(function (nm) { var i = consRow(nm); if (i >= 0) covered[i] = 1; }); });
     mine.forEach(function (c, d) {
       var type = CODE[c], dt = new Date(o.year, o.month, d + 1);
       out.total += c === 'B' ? 3 : c === 'P' ? 2 : c === 'R' || c === 'Y' ? 1 : 0;
       if (c === 'o') out.unread.push(d + 1);
       if (!type) return;
-      var mates = [], cons = [], oc = [];
+      var mates = [], cons = [], oc = [], away = [], on = {}, extra = [], act = '', hol = '';
       var long = type === 'h24' || type === 'h16';
+      if (rem) {
+        (rem.oncall[d + 1] || []).forEach(function (nm) { var i = consRow(nm); if (i >= 0) on[i] = 1; else if (extra.indexOf(nm) < 0) extra.push(nm); });
+        rem.acts.forEach(function (a) {
+          if (a.days.indexOf(d + 1) < 0) return;
+          if (a.holiday) hol = hol || a.label;
+          else if (c === 'Y' && (a.who ? a.who.some(function (w) { return isPerson(me, w); }) : !act)) act = a.label;
+        });
+      }
       if (long || (o.all && type !== 'off')) cells.forEach(function (row, i) {
         if (i === o.me) return;
         var k = row[d];
-        if (i < o.cons) { if (HRS[k]) cons.push(label[i] + ' ' + HRS[k]); else if (k === 'o') oc.push(label[i]); }
+        if (i < o.cons) {
+          if (on[i]) oc.push(label[i]);
+          else if (k === 'Y') { if (o.act !== false) away.push(label[i]); }
+          else if (HRS[k]) cons.push(label[i] + ' ' + HRS[k]);
+          else if (k === 'o' && !covered[i]) oc.push(label[i]);
+        }
         else if (long && (k === 'B' || k === 'P')) mates.push(label[i] + (k === 'P' ? ' 16h' : ''));
       });
       var nx = mine[d + 1];
-      out.entries.push({ iso: iso(dt), code: c, type: type, with: mates.join(', '), cons: cons.join(', '), oc: oc.join(', '), nextOff: nx === 'x' || nx === 'o' });
+      if (long || (o.all && type !== 'off')) oc = oc.concat(extra);
+      out.entries.push({ iso: iso(dt), code: c, type: type, with: mates.join(', '), cons: [cons.join(', '), away.length ? 'Activity: ' + away.join(', ') : ''].filter(Boolean).join('; '), oc: oc.join(', '), act: act, hol: hol, nextOff: nx === 'x' || nx === 'o' });
     });
     return out;
   }
-  window.DutyParse = { parseText: parseText, parseHTML: parseHTML, toText: toText, read: read, iso: iso, roster: roster, shortNames: shortNames, findRow: findRow, surname: surname };
+  window.DutyParse = { parseText: parseText, parseHTML: parseHTML, toText: toText, read: read, iso: iso, roster: roster, remarks: remarks, shortNames: shortNames, findRow: findRow, surname: surname };
 })();

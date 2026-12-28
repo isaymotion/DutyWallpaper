@@ -4,6 +4,17 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.4.0',
+    date: '2026-12-28',
+    title: 'Notes under the table: activities, holidays, on call',
+    items: [
+      { type: 'feature', text: 'Add schedule: a new box, Notes under the table. Type or paste the Notes/Remarks lines of the month. Your yellow days are then named, for example a bootcamp or a convention, without typing each one.', href: '#/import' },
+      { type: 'feature', text: 'A holiday in the notes is added to that day as an event.', href: '#/import' },
+      { type: 'correction', text: 'On call now follows the On-Call list in the notes. A consultant named there is shown as on call on the listed days only, so leave is no longer shown as on call. A consultant not named there is still read from the picture.', href: '#/import' },
+      { type: 'update', text: 'Consultants on another activity (yellow) are now grouped after the consultants on duty, as Activity: followed by the surnames. A new box in the review leaves them out.', href: '#/import' }
+    ]
+  },
+  {
     version: '1.3.0',
     date: '2026-12-28',
     title: 'Tablets, 4 weeks at once, all your devices',

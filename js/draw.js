@@ -13,6 +13,8 @@
     if (A.getFullYear() !== B.getFullYear()) return m + ', ' + A.getFullYear() + ' – ' + MON[B.getMonth()] + ' ' + B.getDate() + ', ' + B.getFullYear();
     return m + '–' + (A.getMonth() === B.getMonth() ? '' : MON[B.getMonth()] + ' ') + B.getDate() + ', ' + B.getFullYear();
   }
+  /* d.cons is "A 8h, B 24h; Activity: C, D": the consultants on duty, then those on another activity (yellow) */
+  function consParts(d) { var duty = [], act = ''; String(d.cons || '').split(/;\s*/).forEach(function (p) { if (/^activity:/i.test(p)) act = p; else if (p) duty.push(p); }); return { duty: duty.join('; '), act: act }; }
   /* o: {width,height,mode:'lock'|'table',top,bottom,title,sub,notes,topColor,days:[{iso,d}]}  top/bottom in design units. o.layout 'tab': see tablet() */
   function draw(o) {
     if (o.layout === 'tab') return tablet(o);
@@ -79,14 +81,16 @@ if (max && w > max) {
         box(202, y + gap, 594, bh, T[1]);
         var ln = [[d.type === 'act' && d.post ? String(d.post).toUpperCase() : T[0] + (d.post ? ' (' + d.post + ')' : ''), 37, 1], [d.time, 33, 0], [d.with ? 'With: ' + d.with : '', 33, 1]];
         var free = (d.cons || d.oc) && !(d.ev || []).some(function (e) { return e && (e.title || e.time || e.note); });
-        if (d.cons && !free) wrap('Consultants: ' + d.cons, 27, 556).slice(0, 3).forEach(function (x) { ln.push([x, 27, 0]); });
+        var cp = consParts(d);                          // with an event that day there is room for those on duty and on call only
+        if (cp.duty && !free) wrap('Consultants: ' + cp.duty, 27, 556).slice(0, 3).forEach(function (x) { ln.push([x, 27, 0]); });
         if (d.oc && !free) wrap('On call: ' + d.oc, 27, 556).slice(0, 2).forEach(function (x) { ln.push([x, 27, 0]); });
         stack(ln, 220, y + gap, bh, 'left', 560, f);
         if (free) {                                    // no events that day: the consultants get the events column
           box(812, y + gap, 456, bh, '#1F3A5F');
-          var cl = [[d.cons ? 'CONSULTANTS ON DUTY' : 'CONSULTANTS ON CALL', 29, 1]];
-          wrap(d.cons, 31, 420).slice(0, d.oc ? 4 : 5).forEach(function (x) { cl.push([x, 31, 0]); });
-          if (d.oc) wrap((d.cons ? 'On call: ' : '') + (d.oc || ''), 29, 420).slice(0, d.cons ? 2 : 5).forEach(function (x) { cl.push([x, 29, 0]); });
+          var cl = [[cp.duty ? 'CONSULTANTS ON DUTY' : d.oc ? 'CONSULTANTS ON CALL' : 'CONSULTANTS', 29, 1]];
+          wrap(cp.duty, 31, 420).slice(0, d.oc ? 4 : 5).forEach(function (x) { cl.push([x, 31, 0]); });
+          if (d.oc) wrap((cp.duty ? 'On call: ' : '') + (d.oc || ''), 29, 420).slice(0, cp.duty ? 2 : 3).forEach(function (x) { cl.push([x, cp.duty ? 29 : 31, 0]); });
+          wrap(cp.act, 26, 420).slice(0, 3).forEach(function (x) { cl.push([x, 26, 0]); });
           stack(cl, 1040, y + gap, bh, 'center', 428, f);
         }
       }
@@ -148,7 +152,9 @@ if (max && w > max) {
       var q = Math.min(scale, (hh - 8) / tot), yc = yy + (hh - tot * q) / 2;
       lines.forEach(function (l) { var lh = l[1] * 1.36 * q; text(l[0], x, yc + lh / 2 + 1, l[1] * q, l[2], '#FFFFFF', al, max); yc += lh; });
     }
-    function items(t, px, ww) { return wrap(String(t || '').split(/,\s*/).map(function (x) { return x.trim().replace(/\s+/g, '\u00a0'); }).filter(Boolean).join(', '), px, ww); }   // a name and its hours stay on one line
+    function items(t, px, ww) {          // a name and its hours stay on one line; what follows a semicolon (consultants on an activity) starts a new line
+      return wrap(String(t || '').split(/;\s*/).map(function (part) { return part.split(/,\s*/).map(function (x) { return x.trim().replace(/\s+/g, '\u00a0'); }).filter(Boolean).join(', '); }).filter(Boolean).join('\n'), px, ww);
+    }
     function label(d, T) { return d.type === 'act' && d.post ? String(d.post).toUpperCase() : T[0] + (d.post ? ' (' + d.post + ')' : ''); }
     function events(d) { return (d.ev || []).filter(function (e) { return e && (e.title || e.time || e.note); }); }
     var sub = range(o.days[0].iso, o.days[n - 1].iso) + (o.sub ? '  •  ' + o.sub : '');
@@ -172,9 +178,10 @@ if (max && w > max) {
         text(DAY[D.getDay()], xD + cD / 2, y + rh * .35, 45 * f, 1, NAVY, 'center', cD - 16); text(MON[D.getMonth()] + ' ' + D.getDate(), xD + cD / 2, y + rh * .66, 35 * f, 0, NAVY, 'center', cD - 16);
         if (T) { box(xU + 8, y + gap, cU - 12, bh2, T[1]); stack([[label(d, T), 37, 1], [d.time, 32, 0], [d.with ? 'With: ' + d.with : '', 32, 1]], xU + 28, y + gap, bh2, 'left', cU - 52, f); }
         if (d.cons || d.oc) {
-          box(xC + 4, y + gap, cC - 8, bh2, NAVY); var cl = [];
-          items(d.cons, 29, cC - 44).slice(0, 4).forEach(function (x) { cl.push([x, 29, 0]); });
+          box(xC + 4, y + gap, cC - 8, bh2, NAVY); var cl = [], cp = consParts(d);
+          items(cp.duty, 29, cC - 44).slice(0, 4).forEach(function (x) { cl.push([x, 29, 0]); });
           if (d.oc) items('On call: ' + d.oc, 27, cC - 44).slice(0, 2).forEach(function (x) { cl.push([x, 27, 1]); });
+          items(cp.act, 24, cC - 44).slice(0, 2).forEach(function (x) { cl.push([x, 24, 0]); });
           stack(cl, xC + cC / 2, y + gap, bh2, 'center', cC - 36, f);
         }
         var ev = events(d), k = ev.length;
@@ -210,9 +217,10 @@ if (max && w > max) {
           stack(ln, x + cw2 / 2, yy + g2, a - g2, 'center', cw2 - 34, sc);
         }
         if (hasC) {
-          box(x + g2, yy + a + g2, cw2 - 2 * g2, c - g2, NAVY); var cl = [[d.cons ? 'CONSULTANTS' : 'ON CALL', 24, 1]];
-          String(d.cons || '').split(/,\s*/).filter(Boolean).forEach(function (s) { cl.push([s, 29, 0]); });
-          if (d.oc) wrap((d.cons ? 'On call: ' : '') + d.oc, 26, cw2 - 40).slice(0, 3).forEach(function (s) { cl.push([s, 26, 1]); });
+          box(x + g2, yy + a + g2, cw2 - 2 * g2, c - g2, NAVY); var cp = consParts(d), cl = [[cp.duty || !d.oc ? 'CONSULTANTS' : 'ON CALL', 24, 1]];
+          cp.duty.split(/[,;]\s*/).filter(Boolean).forEach(function (s) { cl.push([s, 29, 0]); });
+          if (d.oc) wrap((cp.duty ? 'On call: ' : '') + d.oc, 26, cw2 - 40).slice(0, 3).forEach(function (s) { cl.push([s, 26, 1]); });
+          wrap(cp.act, 23, cw2 - 40).slice(0, 5).forEach(function (s) { cl.push([s, 23, 0]); });
           stack(cl, x + cw2 / 2, yy + a + g2, c - g2, 'center', cw2 - 34, sc);
         }
         ev.forEach(function (v, j) {
