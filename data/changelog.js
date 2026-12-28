@@ -4,6 +4,15 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.5.0',
+    date: '2026-12-29',
+    title: 'Pictures of the roster',
+    items: [
+      { type: 'feature', text: 'After the app reads your roster screenshot, Make roster pictures cuts three smaller pictures from it, with nothing redrawn: your row under the heading and the day numbers; your row with the rows of everyone on shift on your 24-hour duties; and the same rows with only the dates of those duties. Save all saves them together.', href: '#/import' },
+      { type: 'update', text: 'Who counts for these pictures: residents on 24 or 16 hours on the date of your 24-hour duty, and consultants on duty or on call that date. Your 8-hour and activity days do not count. Why each person is in the picture is listed under them.' }
+    ]
+  },
+  {
     version: '1.4.2',
     date: '2026-12-28',
     title: 'iPad sideways: a panel for your widgets',

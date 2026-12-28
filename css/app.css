@@ -425,3 +425,4 @@ input[type=file]:focus-visible+*,label.btn:has(+input:focus-visible){outline:3px
 .gday--B{background:#2D72EC;border-color:#2D72EC;color:#fff}.gday--P{background:#7A2FD6;border-color:#7A2FD6;color:#fff}.gday--R{background:#C0392B;border-color:#C0392B;color:#fff}.gday--Y{background:#FFE14D;border-color:#D9B800;color:#222}
 .gday--o{border:2px dashed var(--accent)}.gday--n{color:var(--ink-3)}
 .gh{margin:6px 0 0;font-size:1.1rem}#gr-rm{margin-top:0}.nlist{gap:8px}#gr-nm{margin-top:0}
+.rview{margin:0 0 12px}.rview .shot{max-height:none}.rview .shot img{min-width:0;max-width:none;height:auto;background:#fff}.rview figcaption{font-size:.85rem;color:var(--ink-2);margin-top:6px}#gr-vsay:empty{display:none}

@@ -689,7 +689,7 @@
   }
 
   /* ===== APP VIEWS ===== */
-  var P = window.DutyParse, W = window.DutyDraw, DG = window.DutyGrid, inClaude = !!window.claude;
+  var P = window.DutyParse, W = window.DutyDraw, DG = window.DutyGrid, RV = window.RosterViews, inClaude = !!window.claude;
   var sampleApi = null, saveApi = null, sampleState = inClaude ? 'wait' : 'no';
   var PHONES = [['1290x2796', 'iPhone 14 Pro Max'], ['1290x2796b', 'iPhone 15 Plus, 15 Pro Max, 16 Plus'], ['1320x2868', 'iPhone 16 Pro Max, 17 Pro Max'], ['1206x2622', 'iPhone 16 Pro, 17, 17 Pro'], ['1179x2556', 'iPhone 14 Pro, 15, 15 Pro, 16'], ['1170x2532', 'iPhone 12, 13, 14'], ['1080x2400', 'Most Android phones']];
   var TABLETS = [['2064x2752t', 'iPad Pro 13-inch'], ['2048x2732t', 'iPad Air 13-inch, iPad Pro 12.9-inch'], ['1668x2420t', 'iPad Pro 11-inch (2024 and later)'], ['1640x2360t', 'iPad Air 11-inch, iPad 11-inch'], ['1280x2048t', 'Redmi Pad 2 9.7'], ['1600x2560t', 'Most Android tablets']];
@@ -881,7 +881,55 @@
       }).join('') + '</ul>' : '<p class="muted">No 24-hour or 16-hour duty in your row.</p>') +
       '<label class="chk" for="gr-all"><input type="checkbox" id="gr-all"' + (cfg().consAll ? ' checked' : '') + '> List consultants on my 8-hour and activity days too</label>' +
       '<label class="chk" for="gr-act"><input type="checkbox" id="gr-act"' + (cfg().consAct ? ' checked' : '') + '> List consultants who are on another activity (yellow)</label>' +
+      '<h2 class="gh">Pictures of the roster</h2><p class="lead">Cut from your screenshot, nothing redrawn: your row; your row with everyone on shift on your 24-hour duties; and the same rows with only those dates. The screenshot is not kept, so make them before you tap Add to my schedule.</p>' +
+      '<div class="acts"><button type="button" class="btn" id="gr-vgo">Make roster pictures</button></div><p id="gr-vsay" class="status" role="status" aria-live="polite"></p><div id="gr-vout"></div>' +
       '<div class="acts"><button type="button" class="btn btn--solid" id="gr-add">Add to my schedule</button></div></section>';
+    if (G.views) paintViews();
+  }
+  /* ----- Roster pictures (js/views.js): my row, my row with my duty mates, and the same with only my 24-hour dates ----- */
+  var views = { items: [], seq: 0 };
+  function clearViews() { views.seq++; views.items.forEach(function (it) { URL.revokeObjectURL(it.url); }); views.items = []; }
+  function vSay(m) { var s = $('gr-vsay'); if (s) s.textContent = m || ''; }
+  function paintViews() {
+    clearViews(); if (!G || G.me < 0 || !$('gr-vout')) return;
+    var id = views.seq, names = namesList(), labels = P.shortNames(G.cells.map(function (_, i) { return names[i] || ''; })), m = RV.mates(G.r.entries, labels, G.me);
+    var mon = new Date(G.y, G.m, 1).toLocaleDateString('en-US', { month: 'short' }), v;
+    try { v = RV.make(G.cv, G.g, { me: G.me, rows: m.rows, days: m.days }); } catch (e) { vSay('The pictures could not be made from this screenshot.'); return; }
+    var tag = (cfg().name || P.surname(names[G.me] || '').last || 'me').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'me';
+    var list = [[v.mine, 'roster_' + tag + '.png', 'Your row']], sc = v.mine.width / G.cv.width;
+    if (v.mates) list.push([v.mates, 'roster_' + tag + '_dutymates.png', 'Your row and your duty mates on your 24-hour duties']);
+    if (v.dates) list.push([v.dates, 'roster_' + tag + '_dutymates 2.png', 'The same, with only the dates of your 24-hour duties']);
+    list.forEach(function (x) { x[3] = Math.round(x[0].width / sc); });      // shown no smaller than six tenths of the screenshot's size; a wide one scrolls sideways
+    Promise.all(list.map(function (x) { return new Promise(function (ok) { x[0].toBlob(function (b) { x[0].width = x[0].height = 0; ok(b); }, 'image/png'); }); })).then(function (blobs) {
+      if (id !== views.seq || !$('gr-vout')) return;
+      views.items = list.map(function (x, i) { return blobs[i] ? { name: x[1], label: x[2], w: x[3], blob: blobs[i], url: URL.createObjectURL(blobs[i]) } : null; }).filter(Boolean);
+      var n = views.items.length, who = m.rows.map(function (i) { return '<li><span><b>' + esc(labels[i]) + '</b><small>' + esc(mon + ' ' + m.why[i].join(', ')) + '</small></span></li>'; }).join('');
+      $('gr-vout').innerHTML = views.items.map(function (it) { return '<figure class="rview"><div class="shot"><img src="' + it.url + '" style="width:max(100%,' + Math.round(it.w * .6) + 'px)" alt="' + esc(it.label) + '"></div><figcaption>' + esc(it.label) + '</figcaption></figure>'; }).join('') +
+        (who ? '<details class="more"><summary>Why each person is in the picture</summary><ul class="dlist nlist">' + who + '</ul></details>' : '') +
+        (m.unknown.length ? '<p class="muted">Not found in the table, left out: ' + esc(m.unknown.join(', ')) + '</p>' : '') +
+        (v.cut ? '<p class="muted">The heading did not fit the last picture and is cut.</p>' : '') +
+        '<div class="acts"><button type="button" class="btn btn--solid" id="gr-vsave">Save ' + (n > 1 ? 'all ' + n + ' pictures' : 'the picture') + '</button></div>';
+      vSay(!m.days.length ? 'No 24-hour duty in your row, so only your row is made.' : !m.rows.length ? 'No one is listed on your 24-hour duties, so only your row is made.' : n + ' pictures are ready. They follow the days as shown above: correct a day first if it is wrong.');
+    });
+  }
+  async function saveViews() {
+    var items = views.items, n = items.length, files = [], hold = 'Press and hold each picture, then choose Save to Photos.';
+    if (!n) return;
+    try {
+      if (inClaude) {
+        if (!saveApi) saveApi = await window.claude.use('downloads');
+        if (!saveApi) { vSay(hold); return; }
+        for (var i = 0; i < n; i++) await saveApi.save({ filename: items[i].name, data: items[i].blob });
+        vSay('Saved. If they went to Files, open them there and save them to Photos.'); return;
+      }
+      try { files = items.map(function (it) { return new File([it.blob], it.name, { type: 'image/png' }); }); } catch (e) { files = []; }
+      if (files.length && window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: files })) { await navigator.share({ files: files }); vSay('Done. Choose Save ' + (n > 1 ? n + ' Images' : 'Image') + ' to put ' + (n > 1 ? 'them' : 'it') + ' in Photos.'); return; }
+      for (var k = 0; k < n; k++) {
+        var a = document.createElement('a'); a.href = items[k].url; a.download = items[k].name; document.body.appendChild(a); a.click(); a.remove();
+        await new Promise(function (ok) { setTimeout(ok, 350); });
+      }
+      vSay('Saved ' + n + (n > 1 ? ' pictures' : ' picture') + ' to your downloads.');
+    } catch (e) { vSay('Not saved. ' + hold); }
   }
   async function addGrid() {
     var es = G.r.entries, all = days(), act = actRuns(), clash = es.filter(function (e) { return all[e.iso] && all[e.iso].type; }).length;
@@ -897,7 +945,7 @@
     store.set('days', all); setRoster('row', G.me);
     var a = P.iso(new Date(G.y, G.m, 1)), z = P.iso(new Date(G.y, G.m, G.n)), now = monday(new Date());
     setWindow(now > a && now <= z ? now : a, 7);
-    G = null; location.hash = '#/schedule';
+    clearViews(); G = null; location.hash = '#/schedule';
   }
   function wireGrid() {
     $('gr-img').addEventListener('change', function (e) { var f = e.target.files[0]; e.target.value = ''; if (f) loadGrid(f); });
@@ -914,6 +962,8 @@
     out.addEventListener('click', function (e) {
       var b = e.target.closest('.gday');
       if (b && G) { var d = +b.getAttribute('data-d'), c = G.cells[G.me][d]; G.cells[G.me][d] = CYCLE[(CYCLE.indexOf(c) + 1) % CYCLE.length]; paintGrid(); var nb = out.querySelector('.gday[data-d="' + d + '"]'); if (nb) nb.focus({ preventScroll: true }); }
+      else if (e.target.id === 'gr-vgo' && G) { G.views = true; vSay('Making the pictures.'); paintViews(); }
+      else if (e.target.id === 'gr-vsave') saveViews();
       else if (e.target.id === 'gr-add' && G) addGrid();
     });
     out.addEventListener('change', function (e) {
@@ -998,7 +1048,7 @@
     store.del('draft'); location.hash = '#/schedule';
   }
   AFTER['import'] = function () {
-    lastRead = null; G = null; paintPhoto(); wireGrid();
+    lastRead = null; G = null; clearViews(); paintPhoto(); wireGrid();
     var ta = $('im-text');
     ta.addEventListener('input', function () { store.set('draft', ta.value); });
     ta.addEventListener('paste', function (e) {
