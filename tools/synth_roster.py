@@ -48,3 +48,5 @@ for gi,n in enumerate(groups):
     g.rectangle([0,y,W,y+2],fill='black'); y+=3
 g.rectangle([X0-3,TOP-3,X0-1,y],fill='black'); g.rectangle([X0+ND*CW,TOP-3,X0+ND*CW+2,y],fill='black')
 im.save(sys.argv[1]); open(sys.argv[2],'w').write('\n'.join(names)+'\n')
+if len(sys.argv)>3:   # Notes/Remarks to go with it (1.4.0): Psy3 is on call on Jan 7 only, so the other OC cells of that row are leave
+    open(sys.argv[3],'w').write('Notes/Remarks:\nJan 8-10: Residency Bootcamp\nJan 11 - Foundation Day (Non-working holiday)\nJan 12-13: Training (Drs. C. Psy3, Neuro, Res14)\n\nOn-Call for Weekends, Holidays, Events:\nJan 7 - Dr. Psy3\nJan 9 & 30 - Dr. Psy9\n')
