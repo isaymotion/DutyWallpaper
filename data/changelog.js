@@ -4,6 +4,16 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.4.1',
+    date: '2026-12-28',
+    title: 'Tablet pictures are made sideways',
+    items: [
+      { type: 'update', text: 'Tablet wallpapers are now made Sideways (landscape), in the shape of the tablet\u2019s screen, instead of a square. A square picture chosen before is changed to Sideways once. Upright and Both ways are still under You hold the tablet.', href: '#/wallpaper' },
+      { type: 'update', text: 'iPad held sideways: the table now sits to the right of the lock screen widgets, under the clock and above the Focus name. A new slider, Space on the left for widgets, moves it.', href: '#/wallpaper' },
+      { type: 'update', text: 'Redmi Pad 2 9.7: a little more space for the clock, so the heading starts under it.', href: '#/wallpaper' }
+    ]
+  },
+  {
     version: '1.4.0',
     date: '2026-12-28',
     title: 'Notes under the table: activities, holidays, on call',

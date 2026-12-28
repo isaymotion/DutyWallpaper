@@ -696,10 +696,12 @@
   function isTab(id) { return /t$/.test(id); }
   function devName(id) { var hit = PHONES.concat(TABLETS).filter(function (p) { return p[0] === id; })[0]; return hit ? hit[1] : 'Phone'; }
   function devSize(id) { return parseInt(id, 10) ? id.split('x').map(function (x) { return parseInt(x, 10); }) : [1290, 2796]; }
-  function topPct(c, id) { var v = +(c.tops || {})[id]; return v >= 12 && v <= 45 ? v : 26; }   // tablets: clock space, per cent of the screen height
-  var DEF = { name: 'Navarro', label: 'First year', sub: 'MMWGH PPMH', notes: 'Clock in 7:00 AM (8:00 AM for a Saturday or Sunday 24-hour duty).\n8-hour duty ends at 5:00 PM. 24-hour duty ends at 5:00 PM the next day, or 8:00 AM when the next day is a Saturday or Sunday.', wkStart: '7:00 AM', weStart: '8:00 AM', end: '5:00 PM', weOut: '8:00 AM', consAll: true, consAct: true, partners: false, phone: '1290x2796', mode: 'lock', top: 800, bottom: 330, topColor: '#000000', guides: true, n: 7, start: '', fit: 'both', view: 'week', pv: 'p', tops: {}, devs: [], bweeks: '4' };
+  function topPct(c, id) { var v = +(c.tops || {})[id]; return v >= 12 && v <= 45 ? v : id === '1280x2048t' ? 29 : 26; }   // tablets: clock space, per cent of the screen height. The Redmi Pad 2 9.7 clock ends lower (26 per cent of the height, sideways)
+  function isIpad(id) { return devName(id).indexOf('iPad') === 0; }
+  function leftPct(c, id) { var l = c.lefts || {}, v = +l[id]; return has(l, id) && v >= 0 && v <= 30 ? v : isIpad(id) ? 17 : 0; }   // tablets held sideways: room on the left for the lock screen widgets, per cent of the width. An iPad puts them there
+  var DEF = { name: 'Navarro', label: 'First year', sub: 'MMWGH PPMH', notes: 'Clock in 7:00 AM (8:00 AM for a Saturday or Sunday 24-hour duty).\n8-hour duty ends at 5:00 PM. 24-hour duty ends at 5:00 PM the next day, or 8:00 AM when the next day is a Saturday or Sunday.', wkStart: '7:00 AM', weStart: '8:00 AM', end: '5:00 PM', weOut: '8:00 AM', consAll: true, consAct: true, partners: false, phone: '1290x2796', mode: 'lock', top: 800, bottom: 330, topColor: '#000000', guides: true, n: 7, start: '', fit: 'landscape', view: 'week', pv: 'p', tops: {}, lefts: {}, devs: [], bweeks: '4' };
   var POST = { pre: 'OPU', duty: 'ACIU/Admitting', from: 'Wards', off: '' };
-  function cfg() { var c = store.get('cfg', {}), o = {}; Object.keys(DEF).forEach(function (k) { o[k] = has(c, k) ? c[k] : DEF[k]; }); if (!o.start) o.start = monday(new Date()); if (o.sub === 'MMWGH PPMH 3rd Batch') o.sub = DEF.sub; return o; }   // the old default second line, also when it was saved
+  function cfg() { var c = store.get('cfg', {}), o = {}; Object.keys(DEF).forEach(function (k) { o[k] = has(c, k) ? c[k] : DEF[k]; }); if (!o.start) o.start = monday(new Date()); if (o.sub === 'MMWGH PPMH 3rd Batch') o.sub = DEF.sub; if (o.fit === 'both' && !c.fitSet) o.fit = 'landscape'; return o; }   // 1.4.1: Sideways is the usual tablet picture; a square saved by 1.3.0 or 1.4.0 becomes Sideways until Both ways is chosen again   // the old default second line, also when it was saved
   function setCfg(k, v) { var c = store.get('cfg', {}); c[k] = v; store.set('cfg', c); }
   function days() { return store.get('days', {}); }
   function saveDay(iso, d) { var a = days(); if (d) a[iso] = d; else delete a[iso]; store.set('days', a); }
@@ -722,7 +724,7 @@
   function picOpts(c, dev, start) {
     var tab = c.mode === 'lock' && isTab(dev), sz = isTab(dev) && !tab ? [1290, 2796] : devSize(dev);
     var o = { mode: c.mode, topColor: c.topColor, title: [c.name, c.label].filter(Boolean).join('  •  ').toUpperCase(), sub: c.sub, notes: c.notes, days: daysFrom(start, tab && c.view === 'month' ? 28 : c.n) };
-    if (tab) { o.layout = 'tab'; o.fit = c.fit; o.dev = sz; o.topPct = topPct(c, dev) / 100; o.view = c.view; }
+    if (tab) { o.layout = 'tab'; o.fit = c.fit; o.dev = sz; o.topPct = topPct(c, dev) / 100; o.leftPct = leftPct(c, dev) / 100; o.botPct = isIpad(dev) ? .9 : 0; o.view = c.view; }
     else { o.width = sz[0]; o.height = sz[1]; o.top = c.top; o.bottom = c.bottom; }
     return o;
   }
@@ -1088,11 +1090,12 @@
       '<h2>Text</h2><div class="card stackf">' + field('c-name', 'Name', c.name) + field('c-label', 'After your name', c.label) + field('c-sub', 'Second line, after the dates', c.sub) + '<label class="fld" for="c-notes"><span>Notes under the table</span><textarea id="c-notes" rows="5">' + esc(c.notes) + '</textarea></label></div>' +
       '<h2>Picture</h2><div class="card stackf">' + segGroup('cmode', 'Use it as', [['lock', 'Lock screen'], ['table', 'Table only, to share']], c.mode) +
         (lock ? '<label class="fld" for="c-phone"><span>Phone or tablet</span><select id="c-phone"><optgroup label="Phones">' + PHONES.map(opt).join('') + '</optgroup><optgroup label="Tablets">' + TABLETS.map(opt).join('') + '</optgroup></select></label>' +
-          (tab ? segGroup('cfit', 'You hold the tablet', [['both', 'Both ways'], ['portrait', 'Upright'], ['landscape', 'Sideways']], c.fit) +
-            '<p class="hint">' + (c.fit === 'both' ? 'Both ways makes a square picture. The tablet shows the middle of it upright and sideways, so the table is smaller. If the tablet asks, keep the picture centred and do not zoom.' : c.fit === 'portrait' ? 'Upright fills the screen, but the table is cut off when the tablet is turned sideways.' : 'Sideways fills the screen, but the table is cut off when the tablet is held upright.') + '</p>' +
+          (tab ? segGroup('cfit', 'You hold the tablet', [['landscape', 'Sideways'], ['portrait', 'Upright'], ['both', 'Both ways']], c.fit) +
+            '<p class="hint">' + (c.fit === 'both' ? 'Both ways makes a square picture. The tablet shows the middle of it upright and sideways, so the table is smaller. If the tablet asks, keep the picture centred and do not zoom.' : c.fit === 'portrait' ? 'Upright fills the screen, but the table is cut off when the tablet is turned sideways.' : 'Sideways is a wide picture in the shape of the tablet\u2019s screen, with a column for each day. It fills the screen when the tablet is on its side; held upright, the table is cut off.') + '</p>' +
             segGroup('cview', 'Show', [['week', 'The dates above'], ['month', '4 weeks on one picture']], c.view) +
             (c.view === 'month' ? '<p class="hint">4 weeks from the first day above. Consultants are left out to keep it readable.</p>' : '') +
-            '<label class="fld" for="c-ttop"><span>Space for the clock</span><input type="range" id="c-ttop" min="12" max="45" step="1" value="' + topPct(c, c.phone) + '"></label>'
+            '<label class="fld" for="c-ttop"><span>Space for the clock</span><input type="range" id="c-ttop" min="12" max="45" step="1" value="' + topPct(c, c.phone) + '"></label>' +
+            (c.fit === 'landscape' ? '<label class="fld" for="c-tleft"><span>Space on the left for widgets</span><input type="range" id="c-tleft" min="0" max="30" step="1" value="' + leftPct(c, c.phone) + '"></label><p class="hint">An iPad on its side shows its lock screen widgets down the left. Move this to 0 if you have none.</p>' : '')
             : '<label class="fld" for="c-top"><span>Space for the clock and widgets</span><input type="range" id="c-top" min="500" max="1200" step="10" value="' + c.top + '"></label>') +
           segGroup('ctop', 'Colour behind the clock', [['#000000', 'Black'], ['#1F3A5F', 'Navy'], ['#5A4632', 'Brown']], c.topColor) +
           (tab ? '' : '<label class="chk" for="c-bot"><input type="checkbox" id="c-bot"' + (c.bottom ? ' checked' : '') + '> Keep the flashlight and camera buttons clear</label>') : '') + '</div>' +
@@ -1199,6 +1202,7 @@
     var pg = main.querySelector('.page'), timer = 0;
     pg.addEventListener('input', function (e) {
       var t = e.target, m = /^c-(name|label|sub|notes|wkStart|weStart|end|weOut|top)$/.exec(t.id);
+      if (t.id === 'c-tleft') { var lefts = {}, oldL = cfg().lefts || {}; Object.keys(oldL).forEach(function (k) { lefts[k] = oldL[k]; }); lefts[cfg().phone] = +t.value; setCfg('lefts', lefts); clearTimeout(timer); timer = setTimeout(render, 200); return; }
       if (t.id === 'c-ttop') { var tops = {}, old = cfg().tops || {}; Object.keys(old).forEach(function (k) { tops[k] = old[k]; }); tops[cfg().phone] = +t.value; setCfg('tops', tops); clearTimeout(timer); timer = setTimeout(render, 200); return; }
       if (!m) return;
       setCfg(m[1], m[1] === 'top' ? +t.value : t.value); clearTimeout(timer); timer = setTimeout(render, 200);
@@ -1208,7 +1212,7 @@
       if (t.name === 'cmode') { setCfg('mode', t.value); route({ keepScroll: true }); }
       else if (t.name === 'ctop') { setCfg('topColor', t.value); render(); }
       else if (t.id === 'c-phone') { setCfg('phone', t.value); route({ keepScroll: true }); }
-      else if (t.name === 'cfit') { setCfg('fit', t.value); route({ keepScroll: true }); }
+      else if (t.name === 'cfit') { setCfg('fit', t.value); setCfg('fitSet', 1); route({ keepScroll: true }); }
       else if (t.name === 'cview') { setCfg('view', t.value); route({ keepScroll: true }); }
       else if (t.name === 'cpv') { setCfg('pv', t.value); route({ keepScroll: true }); }
       else if (t.name === 'bweeks') setCfg('bweeks', t.value);
@@ -1228,7 +1232,7 @@
   SEARCH_INDEX.push(
     { title: 'Add schedule', text: 'Use a screenshot of the monthly roster, paste the duty table from Google Sheets or Excel, open a CSV file, or read a photo with Claude. Duty mates and consultants on duty. Notes and remarks under the table: other activities, yellow days, holidays, on call for weekends, holidays and events.', href: '#/import', kind: 'Screen' },
     { title: 'Schedule', text: 'Edit days, duties, posts, times, who you are with, events, didactics, exams. Fill the duty rotation.', href: '#/schedule', kind: 'Screen' },
-    { title: 'Wallpaper', text: 'Preview and save the lock screen picture for a phone or a tablet (iPad, Redmi Pad, Android tablets). Upright, sideways or both ways, 4 weeks on one picture, several pictures at once for the next 4 weeks and for all your devices. Clock space, name, notes, colours, usual duty hours.', href: '#/wallpaper', kind: 'Screen' });
+    { title: 'Wallpaper', text: 'Preview and save the lock screen picture for a phone or a tablet (iPad, Redmi Pad, Android tablets). Sideways (landscape), upright or both ways, 4 weeks on one picture, several pictures at once for the next 4 weeks and for all your devices. Clock space, name, notes, colours, usual duty hours.', href: '#/wallpaper', kind: 'Screen' });
   if (inClaude) {
     document.documentElement.classList.add('in-claude');
     window.claude.use('sample').then(function (s) { sampleApi = s; sampleState = s ? 'yes' : 'no'; if (!reading) paintPhoto(); }, function () { sampleState = 'no'; paintPhoto(); });

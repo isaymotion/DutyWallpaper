@@ -112,12 +112,12 @@ if (max && w > max) {
     else notes.forEach(function (s, i) { text(s, 24, y + 46 + i * 46, npx, 0, '#222222'); });
     return cv;
   }
-  /* Tablets. o: {layout:'tab', fit:'both'|'portrait'|'landscape', dev:[w,h] upright pixels, topPct, view:'week'|'month', topColor, title, sub, notes, days}
+  /* Tablets. o: {layout:'tab', fit:'both'|'portrait'|'landscape', dev:[w,h] upright pixels, topPct, leftPct and botPct (sideways only), view:'week'|'month', topColor, title, sub, notes, days}
      'both' is a square picture. A tablet shows the middle of the wallpaper, upright and sideways, so the table sits in the part seen both ways. */
   function tablet(o) {
     var w = o.dev[0], h = o.dev[1], fit = o.fit, tp = o.topPct || .26, cw, ch, x0, y0, bw, bh, n = o.days.length;
     if (fit === 'portrait') { cw = w; ch = h; x0 = 0; y0 = h * tp; bw = w; bh = h * .965 - y0; }
-    else if (fit === 'landscape') { cw = h; ch = w; x0 = 0; y0 = w * tp; bw = h; bh = w * .97 - y0; }
+    else if (fit === 'landscape') { cw = h; ch = w; x0 = h * (o.leftPct || 0); y0 = w * tp; bw = h - x0; bh = w * (o.botPct || .97) - y0; }   // leftPct: the widgets down the left side of an iPad; botPct: the Focus name at the bottom
     else { var ox = (h - w) / 2, pad = w * .012; cw = ch = h; x0 = ox + pad; bw = w - 2 * pad; y0 = Math.max(h * tp, ox + w * tp); bh = ox + w * .97 - y0; }
     var cv = document.createElement('canvas'), g = cv.getContext('2d'), asp = bw / bh;
     var kind = o.view === 'month' ? 'month' : fit === 'landscape' && n <= 8 ? 'across' : 'rows';
@@ -158,7 +158,7 @@ if (max && w > max) {
     function label(d, T) { return d.type === 'act' && d.post ? String(d.post).toUpperCase() : T[0] + (d.post ? ' (' + d.post + ')' : ''); }
     function events(d) { return (d.ev || []).filter(function (e) { return e && (e.title || e.time || e.note); }); }
     var sub = range(o.days[0].iso, o.days[n - 1].iso) + (o.sub ? '  •  ' + o.sub : '');
-    box(0, 0, W, fit === 'both' ? H : (ch - y0) / S, '#FFFFFF');
+    box(0, 0, W, fit === 'both' || (fit === 'landscape' && o.botPct) ? H : (ch - y0) / S, '#FFFFFF');
     if (kind === 'rows') rows(); else if (kind === 'across') across(); else month();
     return cv;
 
