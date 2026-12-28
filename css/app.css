@@ -404,3 +404,14 @@ input[type=file]:focus-visible+*,label.btn:has(+input:focus-visible){outline:3px
 .ask{border:1px solid var(--rule);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);max-width:min(420px,calc(100vw - 32px));padding:20px}.ask::backdrop{background:rgba(0,0,0,.5)}.ask p{margin:0 0 16px;white-space:pre-line}
 .savebar{margin:0 0 16px}
 .fld select{padding-right:36px;background-image:linear-gradient(45deg,transparent 50%,var(--ink-3) 50%),linear-gradient(135deg,var(--ink-3) 50%,transparent 50%);background-size:6px 6px;background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;background-repeat:no-repeat}
+
+/* Roster screenshot review (1.1.0) */
+.shot--fit{max-height:none}.shot--fit img{min-width:0;height:auto}
+.gname img,.gtot{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:4px;vertical-align:middle;background:#fff}.gtot{height:1.9em;width:auto}
+.gcal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.gdow{font-size:.75rem;text-align:center;color:var(--ink-3)}
+.gday{min-height:52px;padding:4px 2px;border:1px solid var(--rule);border-radius:var(--r-sm);background:var(--surface);color:var(--ink);font:inherit;display:grid;place-items:center;line-height:1.1;cursor:pointer}
+.gday small{font-size:.72rem;opacity:.9}.gday b{font-size:1rem}
+.gday--B{background:#2D72EC;border-color:#2D72EC;color:#fff}.gday--P{background:#7A2FD6;border-color:#7A2FD6;color:#fff}.gday--R{background:#C0392B;border-color:#C0392B;color:#fff}.gday--Y{background:#FFE14D;border-color:#D9B800;color:#222}
+.gday--o{border:2px dashed var(--accent)}.gday--n{color:var(--ink-3)}
+.gh{margin:6px 0 0;font-size:1.1rem}#gr-nm{margin-top:0}

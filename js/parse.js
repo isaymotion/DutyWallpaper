@@ -147,5 +147,44 @@
     out.entries.sort(function (a, b) { return a.iso < b.iso ? -1 : 1; });
     return out;
   }
-  window.DutyParse = { parseText: parseText, parseHTML: parseHTML, toText: toText, read: read, iso: iso };
+
+  /* ----- Roster grid: one row per doctor, one column per day (cells from js/grid.js) ----- */
+  var CODE = { B: 'h24', P: 'h16', R: 'h8', Y: 'act', x: 'off' }, HRS = { B: '24h', P: '16h', R: '8h' };
+  function surname(full) {
+    var w = clean(String(full).replace(/^\s*\d+[.)]?\s+/, '').replace(/,?\s*\b(M\.?D\.?|R\.?N\.?|DPBP|FPPA|DPBPN)\b\.?/gi, '')).replace(/,\s*$/, '').split(' ').filter(Boolean);
+    var suf = '';
+    if (w.length > 1 && /^(jr|sr|ii|iii|iv)\.?,?$/i.test(w[w.length - 1])) suf = ' ' + w.pop().replace(/,$/, '');
+    var out = [w.pop() || ''];
+    while (w.length > 1 && /^(de|del|dela|la|los|san|sta|sto|delos|van|von)\.?$/i.test(w[w.length - 1])) out.unshift(w.pop());
+    return { last: out.join(' ').replace(/,$/, '') + suf, first: (w[0] || '').charAt(0) };
+  }
+  /* names: full names in table order -> short labels; two people with one surname get an initial */
+  function shortNames(names) {
+    var p = names.map(surname), n = {};
+    p.forEach(function (x) { var k = norm(x.last); n[k] = (n[k] || 0) + 1; });
+    return p.map(function (x, i) { return !x.last ? 'Row ' + (i + 1) : n[norm(x.last)] > 1 && x.first ? x.first + '. ' + x.last : x.last; });
+  }
+  function findRow(names, name) { var hit = -1; names.forEach(function (x, i) { if (hit < 0 && name && same(surname(x).last, name)) hit = i; }); return hit; }
+  /* o: {year, month (0-11), me (row index), cons (number of consultant rows), names:[...], all (also list people on 8 h and activity days)}
+     -> { entries:[{iso,code,type,with,cons,nextOff}], total, unread:[day numbers], warnings } */
+  function roster(cells, o) {
+    var out = { entries: [], total: 0, unread: [], warnings: [] }, mine = cells[o.me] || [], label = shortNames(cells.map(function (_, i) { return (o.names || [])[i] || ''; }));
+    mine.forEach(function (c, d) {
+      var type = CODE[c], dt = new Date(o.year, o.month, d + 1);
+      out.total += c === 'B' ? 3 : c === 'P' ? 2 : c === 'R' || c === 'Y' ? 1 : 0;
+      if (c === 'o') out.unread.push(d + 1);
+      if (!type) return;
+      var mates = [], cons = [], oc = [];
+      if (type === 'h24' || type === 'h16' || (o.all && type !== 'off')) cells.forEach(function (row, i) {
+        if (i === o.me) return;
+        var k = row[d];
+        if (i < o.cons) { if (HRS[k]) cons.push(label[i] + ' ' + HRS[k]); else if (k === 'o') oc.push(label[i]); }
+        else if (k === 'B' || k === 'P') mates.push(label[i] + (k === 'P' ? ' 16h' : ''));
+      });
+      var nx = mine[d + 1];
+      out.entries.push({ iso: iso(dt), code: c, type: type, with: mates.join(', '), cons: cons.join(', '), oc: oc.join(', '), nextOff: nx === 'x' || nx === 'o' });
+    });
+    return out;
+  }
+  window.DutyParse = { parseText: parseText, parseHTML: parseHTML, toText: toText, read: read, iso: iso, roster: roster, shortNames: shortNames, findRow: findRow, surname: surname };
 })();

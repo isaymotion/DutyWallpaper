@@ -2,7 +2,8 @@
 (function () {
   'use strict';
   var DAY = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  var TYPES = { pre: ['PRE-DUTY', '#4C78A8'], duty: ['DUTY', '#C0392B'], from: ['FROM DUTY', '#E67E22'], off: ['OFF', '#6B7785'] };
+  var TYPES = { pre: ['PRE-DUTY', '#4C78A8'], duty: ['DUTY', '#C0392B'], from: ['FROM DUTY', '#E67E22'], off: ['OFF', '#6B7785'],
+    h24: ['24H DUTY', '#2D72EC'], h16: ['16H DUTY', '#7A2FD6'], h8: ['8H DUTY', '#C0392B'], act: ['ACTIVITY', '#9A6700'] };
   var EVENTS = { purple: '#8E44AD', green: '#17A085', navy: '#1F3A5F', pink: '#B83280' };
   var FACE = '"Duty Sans", Verdana, "DejaVu Sans", sans-serif';
   function date(iso) { var p = iso.split('-'); return new Date(+p[0], p[1] - 1, +p[2]); }
@@ -75,7 +76,16 @@ if (max && w > max) {
       var bh = rh - 2 * gap, T = TYPES[d.type];
       if (T) {
         box(202, y + gap, 594, bh, T[1]);
-        stack([[T[0] + (d.post ? ' (' + d.post + ')' : ''), 37, 1], [d.time, 33, 0], [d.with ? 'With: ' + d.with : '', 33, 1]], 220, y + gap, bh, 'left', 560, f);
+        var ln = [[d.type === 'act' && d.post ? String(d.post).toUpperCase() : T[0] + (d.post ? ' (' + d.post + ')' : ''), 37, 1], [d.time, 33, 0], [d.with ? 'With: ' + d.with : '', 33, 1]];
+        var free = d.cons && !(d.ev || []).some(function (e) { return e && (e.title || e.time || e.note); });
+        if (d.cons && !free) wrap('Consultants: ' + d.cons, 27, 556).slice(0, 3).forEach(function (x) { ln.push([x, 27, 0]); });
+        stack(ln, 220, y + gap, bh, 'left', 560, f);
+        if (free) {                                    // no events that day: the consultants get the events column
+          box(812, y + gap, 456, bh, '#1F3A5F');
+          var cl = [['CONSULTANTS ON DUTY', 29, 1]];
+          wrap(d.cons, 31, 420).slice(0, 5).forEach(function (x) { cl.push([x, 31, 0]); });
+          stack(cl, 1040, y + gap, bh, 'center', 428, f);
+        }
       }
       var ev = (d.ev || []).filter(function (e) { return e && (e.title || e.time || e.note); }), m = ev.length;
       ev.forEach(function (e, j) {

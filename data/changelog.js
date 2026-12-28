@@ -4,6 +4,19 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.1.0',
+    date: '2026-12-28',
+    title: 'Monthly roster screenshots',
+    items: [
+      { type: 'feature', text: 'Roster screenshot: choose a screenshot of the monthly table with one row per doctor, and the app reads your row by colour on your phone, without Claude.', href: '#/import' },
+      { type: 'feature', text: 'Check before adding: your row is enlarged under the dates, every day can be tapped to correct it, and the total is shown beside the Total column.', href: '#/import' },
+      { type: 'feature', text: 'Duty mates and consultants: 24-hour and 16-hour days list the residents on duty with you and every consultant on duty, with their hours.', href: '#/import' },
+      { type: 'update', text: 'Duty types: 8 hours, 16 hours, 24 hours and Activity, in the colours of the roster.', href: '#/schedule' },
+      { type: 'update', text: 'Hours: 7:00 AM to 5:00 PM for 8 hours. A 24-hour duty starts at 8:00 AM on Saturday and Sunday, and ends at 8:00 AM before a weekend or a day off.', href: '#/wallpaper' },
+      { type: 'update', text: 'Wallpaper title: the line after your name now starts as First year.', href: '#/wallpaper' }
+    ]
+  },
+  {
     version: '1.0.0',
     date: '2026-12-26',
     title: 'First release',

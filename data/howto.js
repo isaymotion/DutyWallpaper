@@ -6,12 +6,13 @@ window.HOWTO = {
   quick: ['around', 'add', 'events', 'save', 'display', 'backup'],
   topics: [
     {
-      id: 'add', title: 'Add your duties from the table', summary: 'Paste it or use a photo',
-      body: ['In Google Sheets, select the table from the month title down to the last From duty row, starting at column A, and copy it.', 'Open **Add schedule**, check your surname, then paste. Compare the list with the table and tap **Add to my schedule**.', 'For a photo or screenshot, use **Choose photo** where Claude is available. Everywhere else, **Copy instructions** gives you a message to send to Claude with the photo; paste its answer back into the box.'],
+      id: 'add', title: 'Add your duties from the roster', summary: 'Use a screenshot or paste the table',
+      body: ['For the monthly roster with one row per doctor, open **Add schedule**, check the month, and tap **Choose screenshot**. The colours are read on your phone: blue is 24 hours, purple 16, red 8, yellow other activities.', 'Your row is shown enlarged under the dates. Compare every day with the picture, tap a day to correct it, and check that the total matches the Total column. Then tap **Add to my schedule**.', 'Put the names of the table in **Names in the table**, one per line, once. The app then lists the residents on 24 or 16 hours with you and the consultants on duty.', 'For the weekly table with Pre-duty, Duty and From duty rows, copy the cells from Google Sheets and paste them, or use a photo with Claude.'],
       tour: [
-        { quick: true, at: '#/import', target: '#im-name', title: 'Your surname', text: 'Type it as it appears in the table, so the app can find your duties.' },
-        { quick: true, at: '#/import', target: '#im-text', title: 'Paste the table', text: 'Copy the cells from Google Sheets, starting at column A, and paste them here.' },
-        { at: '#/import', target: '#im-photo', title: 'Or use a photo', text: 'Claude can read a screenshot of the table. Always check the result.' }
+        { quick: true, at: '#/import', target: '#im-name', title: 'Your surname', text: 'Type it as it appears in the table, so the app can find your row.' },
+        { quick: true, at: '#/import', target: '#gr-month', title: 'Month of the table', text: 'Choose the month the roster is for, then choose the screenshot.' },
+        { at: '#/import', target: '#gr-nm', title: 'Names in the table', text: 'List the names once, top to bottom, to see who is on duty with you.' },
+        { at: '#/import', target: '#im-text', title: 'Weekly table', text: 'Copy the cells from Google Sheets, starting at column A, and paste them here.' }
       ]
     },
     {
