@@ -1,7 +1,7 @@
 /* Offline support: network first, cached copy when offline. Bump VERSION on every publish.
    Cache names MUST start with this app's PREFIX: all isaymotion apps share one origin and one cache storage. */
 const PREFIX = 'dutywallpaper-';
-const VERSION = PREFIX + '1.1.0';
+const VERSION = PREFIX + '1.2.0';
 const CORE = ['./data/howto.js', './js/tour.js', './', './index.html', './js/offline.js', './offline-files.json', './css/app.css', './js/app.js', './js/parse.js', './js/grid.js', './js/draw.js', './js/skins.js', './fonts/DejaVuSans.woff2', './fonts/DejaVuSans-Bold.woff2', './data/app-meta.js', './data/changelog.js', './data/hospital.js', './data/strings.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 self.addEventListener('install', (event) => {
   // add() one by one so a not-yet-uploaded icon cannot make the whole install fail

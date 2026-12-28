@@ -692,7 +692,7 @@
   var P = window.DutyParse, W = window.DutyDraw, DG = window.DutyGrid, inClaude = !!window.claude;
   var sampleApi = null, saveApi = null, sampleState = inClaude ? 'wait' : 'no';
   var PHONES = [['1290x2796', 'iPhone 14 Pro Max'], ['1290x2796b', 'iPhone 15 Plus, 15 Pro Max, 16 Plus'], ['1320x2868', 'iPhone 16 Pro Max, 17 Pro Max'], ['1206x2622', 'iPhone 16 Pro, 17, 17 Pro'], ['1179x2556', 'iPhone 14 Pro, 15, 15 Pro, 16'], ['1170x2532', 'iPhone 12, 13, 14'], ['1080x2400', 'Most Android phones']];
-  var DEF = { name: 'Navarro', label: 'First year', sub: 'MMWGH PPMH 3rd Batch', notes: 'Clock in 7:00 AM (8:00 AM for a Saturday or Sunday 24-hour duty).\n8-hour duty ends at 5:00 PM. 24-hour duty ends at 5:00 PM the next day, or 8:00 AM when the next day is a weekend or a day off.', wkStart: '7:00 AM', weStart: '8:00 AM', end: '5:00 PM', weOut: '8:00 AM', consAll: false, partners: false, phone: '1290x2796', mode: 'lock', top: 800, bottom: 330, topColor: '#000000', guides: true, n: 7, start: '' };
+  var DEF = { name: 'Navarro', label: 'First year', sub: 'MMWGH PPMH 3rd Batch', notes: 'Clock in 7:00 AM (8:00 AM for a Saturday or Sunday 24-hour duty).\n8-hour duty ends at 5:00 PM. 24-hour duty ends at 5:00 PM the next day, or 8:00 AM when the next day is a weekend or a day off.', wkStart: '7:00 AM', weStart: '8:00 AM', end: '5:00 PM', weOut: '8:00 AM', consAll: true, partners: false, phone: '1290x2796', mode: 'lock', top: 800, bottom: 330, topColor: '#000000', guides: true, n: 7, start: '' };
   var POST = { pre: 'OPU', duty: 'ACIU/Admitting', from: 'Wards', off: '' };
   function cfg() { var c = store.get('cfg', {}), o = {}; Object.keys(DEF).forEach(function (k) { o[k] = has(c, k) ? c[k] : DEF[k]; }); if (!o.start) o.start = monday(new Date()); return o; }
   function setCfg(k, v) { var c = store.get('cfg', {}); c[k] = v; store.set('cfg', c); }
@@ -842,10 +842,11 @@
       '<p>This adds up to <b>' + r.total + '</b> working days (24 hours counts as 3, 16 as 2, 8 as 1). The Total column in the picture: <img class="gtot" src="' + cropURL(g.right + 2, b.y0, g.right + 5 * g.cw, b.y1, 3) + '" alt="Total column"></p>' +
       act.runs.map(function (x) { return field('gl-' + x[0], mon + ' ' + (x[0] + 1) + (x[1] > x[0] ? '–' + (x[1] + 1) : '') + ' is yellow. What is the activity?', G.labels[x[0]] || '', 'data-run="' + x[0] + '" placeholder="e.g. Residency Bootcamp"'); }).join('') +
       '<h2 class="gh">Who is on duty with you</h2>' + (names.length ? '' : '<p class="muted">Add the names in the list above to see names here.</p>') +
+      (shown.some(function (e) { return e.oc; }) ? '<p class="muted">On call is a consultant\u2019s white cell with writing wider than an X. The app cannot tell on call from leave. Check the picture; after adding, open the day in Schedule to correct it.</p>' : '') +
       (shown.length ? '<ul class="dlist">' + shown.map(function (e) {
-        return '<li>' + chip(e) + '<span><b>' + esc(nice(e.iso)) + '</b> ' + esc(W.TYPES[e.type][0]) + '<small>' + esc(autoTime(e.iso, e.type, e.nextOff)) + '</small><small>' + esc(e.with ? 'With: ' + e.with : 'No resident on 24 or 16 hours with you') + '</small><small>' + esc(e.cons ? 'Consultants: ' + e.cons : 'No consultant on duty') + '</small>' + (e.oc ? '<small>On call or on leave, check the picture: ' + esc(e.oc) + '</small>' : '') + '</span></li>';
+        return '<li>' + chip(e) + '<span><b>' + esc(nice(e.iso)) + '</b> ' + esc(W.TYPES[e.type][0]) + '<small>' + esc(autoTime(e.iso, e.type, e.nextOff)) + '</small>' + (e.type === 'h24' || e.type === 'h16' ? '<small>' + esc(e.with ? 'With: ' + e.with : 'No resident on 24 or 16 hours with you') + '</small>' : '') + '<small>' + esc(e.cons ? 'Consultants: ' + e.cons : 'No consultant on duty') + '</small>' + (e.oc ? '<small>On call: ' + esc(e.oc) + '</small>' : '') + '</span></li>';
       }).join('') + '</ul>' : '<p class="muted">No 24-hour or 16-hour duty in your row.</p>') +
-      '<label class="chk" for="gr-all"><input type="checkbox" id="gr-all"' + (cfg().consAll ? ' checked' : '') + '> Also list consultants on my 8-hour and activity days</label>' +
+      '<label class="chk" for="gr-all"><input type="checkbox" id="gr-all"' + (cfg().consAll ? ' checked' : '') + '> List consultants on my 8-hour and activity days too</label>' +
       '<div class="acts"><button type="button" class="btn btn--solid" id="gr-add">Add to my schedule</button></div></section>';
   }
   async function addGrid() {
@@ -855,7 +856,7 @@
     all = days();
     es.forEach(function (e) {
       var d = +e.iso.slice(8) - 1;
-      all[e.iso] = { type: e.type, post: e.type === 'act' ? (G.labels[act.of[d]] || '').trim() : '', time: e.type === 'off' ? '' : autoTime(e.iso, e.type, e.nextOff), with: e.with, cons: e.cons, ev: (all[e.iso] || {}).ev || [] };
+      all[e.iso] = { type: e.type, post: e.type === 'act' ? (G.labels[act.of[d]] || '').trim() : '', time: e.type === 'off' ? '' : autoTime(e.iso, e.type, e.nextOff), with: e.with, cons: e.cons, oc: e.oc, ev: (all[e.iso] || {}).ev || [] };
     });
     store.set('days', all); setRoster('row', G.me);
     var a = P.iso(new Date(G.y, G.m, 1)), z = P.iso(new Date(G.y, G.m, G.n)), now = monday(new Date());
@@ -978,7 +979,7 @@
     return '<div class="wrap page"><header class="page__head"><h1>Schedule</h1><p>Tap a day to change its duty or add an event.</p></header>' + weekBar(c) +
       '<div class="dayrows">' + windowDays(c).map(function (x) {
         var d = x.d, e = evs(d);
-        return '<a class="dayrow" href="#/day/' + x.iso + '">' + chip(d) + '<span class="dayrow__d"><b>' + esc(nice(x.iso).split(',')[0]) + '</b>' + esc(nice(x.iso).split(', ')[1]) + '</span><span class="dayrow__b"><b>' + esc(dutyTitle(d)) + '</b>' + (d && d.time ? '<small>' + esc(d.time) + '</small>' : '') + (d && d.with ? '<small>With: ' + esc(d.with) + '</small>' : '') + (d && d.cons ? '<small>Consultants: ' + esc(d.cons) + '</small>' : '') + e.map(function (v) { return '<small class="evl">' + esc([v.title, v.time].filter(Boolean).join(', ')) + '</small>'; }).join('') + '</span>' + icon('chevron') + '</a>';
+        return '<a class="dayrow" href="#/day/' + x.iso + '">' + chip(d) + '<span class="dayrow__d"><b>' + esc(nice(x.iso).split(',')[0]) + '</b>' + esc(nice(x.iso).split(', ')[1]) + '</span><span class="dayrow__b"><b>' + esc(dutyTitle(d)) + '</b>' + (d && d.time ? '<small>' + esc(d.time) + '</small>' : '') + (d && d.with ? '<small>With: ' + esc(d.with) + '</small>' : '') + (d && d.cons ? '<small>Consultants: ' + esc(d.cons) + '</small>' : '') + (d && d.oc ? '<small>On call: ' + esc(d.oc) + '</small>' : '') + e.map(function (v) { return '<small class="evl">' + esc([v.title, v.time].filter(Boolean).join(', ')) + '</small>'; }).join('') + '</span>' + icon('chevron') + '</a>';
       }).join('') + '</div>' +
       '<div class="acts"><a class="btn btn--solid" href="#/wallpaper">Make wallpaper</a><a class="btn" href="#/import">Add from a table</a></div>' +
       '<details class="card more"><summary>Fill empty days with the duty rotation</summary><p>Pre-duty, Duty, From duty, repeating. Only days with no duty are filled.</p><div class="two"><label class="fld" for="rot"><span>' + esc(nice(c.start)) + ' is</span><select id="rot"><option value="0">Pre-duty</option><option value="1">Duty</option><option value="2">From duty</option></select></label><button type="button" class="btn" id="rot-go">Fill days</button></div></details></div>';
@@ -999,7 +1000,7 @@
     var d = days()[iso] || {}, e = d.ev || [];
     return '<div class="wrap page">' + crumb('#/schedule', 'Schedule') + '<header class="page__head"><h1>' + esc(nice(iso, true)) + '</h1><p>Changes are saved as you type.</p></header>' +
       '<div class="card stackf">' + segGroup('dtype', 'Duty', [['h8', '8 hours'], ['h24', '24 hours'], ['h16', '16 hours'], ['act', 'Activity'], ['pre', 'Pre-duty'], ['duty', 'Duty'], ['from', 'From duty'], ['off', 'Off'], ['', 'None']], d.type || '') +
-        field('d-post', 'Post', d.post || '', 'list="posts"') + field('d-time', 'Time', d.time || '') + field('d-with', 'With', d.with || '', 'autocapitalize="words" placeholder="Names, separated by commas"') + field('d-cons', 'Consultants on duty', d.cons || '', 'autocapitalize="words" placeholder="e.g. Santos 24h, Garcia 8h"') +
+        field('d-post', 'Post', d.post || '', 'list="posts"') + field('d-time', 'Time', d.time || '') + field('d-with', 'With', d.with || '', 'autocapitalize="words" placeholder="Names, separated by commas"') + field('d-cons', 'Consultants on duty', d.cons || '', 'autocapitalize="words" placeholder="e.g. Santos 24h, Garcia 8h"') + field('d-oc', 'Consultants on call', d.oc || '', 'autocapitalize="words" placeholder="Surnames, separated by commas"') +
         '<datalist id="posts">' + ['OPU', 'ACIU/Admitting', 'Wards', 'MW, ISOL', 'FW, GNDW'].map(function (p) { return '<option value="' + p + '">'; }).join('') + '</datalist></div>' +
       [0, 1].map(function (i) {
         var v = e[i] || {};
@@ -1014,8 +1015,8 @@
     var pg = main.querySelector('.page');
     function rad(n) { var r = main.querySelector('input[name="' + n + '"]:checked'); return r ? r.value : ''; }
     function save() {
-      var d = { type: rad('dtype'), post: $('d-post').value.trim(), time: $('d-time').value.trim(), with: $('d-with').value.trim(), cons: $('d-cons').value.trim(), ev: [0, 1].map(function (i) { return { title: $('e-title' + i).value.trim(), time: $('e-time' + i).value.trim(), note: $('e-note' + i).value.trim(), color: rad('ecol' + i) }; }) };
-      saveDay(iso, d.type || evs(d).length || d.post || d.with || d.cons ? d : null);
+      var d = { type: rad('dtype'), post: $('d-post').value.trim(), time: $('d-time').value.trim(), with: $('d-with').value.trim(), cons: $('d-cons').value.trim(), oc: $('d-oc').value.trim(), ev: [0, 1].map(function (i) { return { title: $('e-title' + i).value.trim(), time: $('e-time' + i).value.trim(), note: $('e-note' + i).value.trim(), color: rad('ecol' + i) }; }) };
+      saveDay(iso, d.type || evs(d).length || d.post || d.with || d.cons || d.oc ? d : null);
     }
     var was = rad('dtype');
     pg.addEventListener('change', function (e) {

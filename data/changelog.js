@@ -4,6 +4,17 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.2.0',
+    date: '2026-12-28',
+    title: 'Consultants on every duty day, and on call',
+    items: [
+      { type: 'feature', text: 'On call: consultants marked on call in the roster are now shown on the wallpaper, in Schedule and in the review, after the consultants on duty.', href: '#/import' },
+      { type: 'update', text: 'Consultants are now listed on your 8-hour and activity days too, without ticking a box. Untick the box in the review to list them on 24-hour and 16-hour days only.', href: '#/import' },
+      { type: 'update', text: 'Residents on duty with you are listed on your 24-hour and 16-hour days only.', href: '#/import' },
+      { type: 'feature', text: 'Edit a day: a new Consultants on call box, to correct the list when someone was on leave.', href: '#/schedule' }
+    ]
+  },
+  {
     version: '1.1.0',
     date: '2026-12-28',
     title: 'Monthly roster screenshots',

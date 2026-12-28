@@ -165,8 +165,10 @@
     return p.map(function (x, i) { return !x.last ? 'Row ' + (i + 1) : n[norm(x.last)] > 1 && x.first ? x.first + '. ' + x.last : x.last; });
   }
   function findRow(names, name) { var hit = -1; names.forEach(function (x, i) { if (hit < 0 && name && same(surname(x).last, name)) hit = i; }); return hit; }
-  /* o: {year, month (0-11), me (row index), cons (number of consultant rows), names:[...], all (also list people on 8 h and activity days)}
-     -> { entries:[{iso,code,type,with,cons,nextOff}], total, unread:[day numbers], warnings } */
+  /* o: {year, month (0-11), me (row index), cons (number of consultant rows), names:[...], all (also list consultants on 8 h and activity days)}
+     -> { entries:[{iso,code,type,with,cons,oc,nextOff}], total, unread:[day numbers], warnings }
+     with: residents on 24 h or 16 h, only on my own 24 h and 16 h days. cons: consultants on duty, with hours.
+     oc: consultants whose white cell has wide writing (on call; the reader cannot tell it from leave). */
   function roster(cells, o) {
     var out = { entries: [], total: 0, unread: [], warnings: [] }, mine = cells[o.me] || [], label = shortNames(cells.map(function (_, i) { return (o.names || [])[i] || ''; }));
     mine.forEach(function (c, d) {
@@ -175,11 +177,12 @@
       if (c === 'o') out.unread.push(d + 1);
       if (!type) return;
       var mates = [], cons = [], oc = [];
-      if (type === 'h24' || type === 'h16' || (o.all && type !== 'off')) cells.forEach(function (row, i) {
+      var long = type === 'h24' || type === 'h16';
+      if (long || (o.all && type !== 'off')) cells.forEach(function (row, i) {
         if (i === o.me) return;
         var k = row[d];
         if (i < o.cons) { if (HRS[k]) cons.push(label[i] + ' ' + HRS[k]); else if (k === 'o') oc.push(label[i]); }
-        else if (k === 'B' || k === 'P') mates.push(label[i] + (k === 'P' ? ' 16h' : ''));
+        else if (long && (k === 'B' || k === 'P')) mates.push(label[i] + (k === 'P' ? ' 16h' : ''));
       });
       var nx = mine[d + 1];
       out.entries.push({ iso: iso(dt), code: c, type: type, with: mates.join(', '), cons: cons.join(', '), oc: oc.join(', '), nextOff: nx === 'x' || nx === 'o' });

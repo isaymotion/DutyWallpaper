@@ -6,7 +6,7 @@ Your duty schedule on your lock screen. It runs entirely in the browser, works o
 
 ## Features
 
-- Add schedule, monthly roster: choose a screenshot of the table with one row per doctor and one column per day. The colours are read on the device (js/grid.js): blue 24 hours, purple 16, red 8, yellow other activities. A review step shows the row enlarged under the dates, lets every day be corrected, and shows the total. Duty mates and consultants on duty are listed from the names the user keeps on the device; no names are stored in this repository.
+- Add schedule, monthly roster: choose a screenshot of the table with one row per doctor and one column per day. The colours are read on the device (js/grid.js): blue 24 hours, purple 16, red 8, yellow other activities. A review step shows the row enlarged under the dates, lets every day be corrected, and shows the total. Duty mates (24 and 16 hours), and the consultants on duty and on call on every duty day, are listed from the names the user keeps on the device; no names are stored in this repository.
 - Add schedule, weekly table: paste the roster from Google Sheets or Excel, or open a CSV. The surname is matched and the duties, posts, hours and seniors are read on the device (js/parse.js). Photos of the weekly table need Claude.
 - Schedule: edit days, add up to two events a day, fill the Pre-duty / Duty / From duty rotation.
 - Wallpaper: canvas picture at the phone's exact size, clear of the clock and lower buttons (js/draw.js). Lettering is DejaVu Sans, in fonts/ (free licence).

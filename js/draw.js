@@ -77,13 +77,15 @@ if (max && w > max) {
       if (T) {
         box(202, y + gap, 594, bh, T[1]);
         var ln = [[d.type === 'act' && d.post ? String(d.post).toUpperCase() : T[0] + (d.post ? ' (' + d.post + ')' : ''), 37, 1], [d.time, 33, 0], [d.with ? 'With: ' + d.with : '', 33, 1]];
-        var free = d.cons && !(d.ev || []).some(function (e) { return e && (e.title || e.time || e.note); });
+        var free = (d.cons || d.oc) && !(d.ev || []).some(function (e) { return e && (e.title || e.time || e.note); });
         if (d.cons && !free) wrap('Consultants: ' + d.cons, 27, 556).slice(0, 3).forEach(function (x) { ln.push([x, 27, 0]); });
+        if (d.oc && !free) wrap('On call: ' + d.oc, 27, 556).slice(0, 2).forEach(function (x) { ln.push([x, 27, 0]); });
         stack(ln, 220, y + gap, bh, 'left', 560, f);
         if (free) {                                    // no events that day: the consultants get the events column
           box(812, y + gap, 456, bh, '#1F3A5F');
-          var cl = [['CONSULTANTS ON DUTY', 29, 1]];
-          wrap(d.cons, 31, 420).slice(0, 5).forEach(function (x) { cl.push([x, 31, 0]); });
+          var cl = [[d.cons ? 'CONSULTANTS ON DUTY' : 'CONSULTANTS ON CALL', 29, 1]];
+          wrap(d.cons, 31, 420).slice(0, d.oc ? 4 : 5).forEach(function (x) { cl.push([x, 31, 0]); });
+          wrap((d.cons ? 'On call: ' : '') + (d.oc || ''), 29, 420).slice(0, d.cons ? 2 : 5).forEach(function (x) { cl.push([x, 29, 0]); });
           stack(cl, 1040, y + gap, bh, 'center', 428, f);
         }
       }
