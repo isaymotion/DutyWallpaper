@@ -4,6 +4,19 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.3.0',
+    date: '2026-12-28',
+    title: 'Tablets, 4 weeks at once, all your devices',
+    items: [
+      { type: 'feature', text: 'Tablets: the wallpaper can now be made for an iPad, a Redmi Pad 2 9.7 and other tablets. Choose it under Phone or tablet. On a tablet the consultants have a column of their own.', href: '#/wallpaper' },
+      { type: 'feature', text: 'Both ways, Upright or Sideways: a tablet turns, so choose how you hold it. Both ways makes a square picture that reads upright and sideways; the preview shows each.', href: '#/wallpaper' },
+      { type: 'feature', text: '4 weeks on one picture, for tablets: a calendar of your duties, who you are with and your events.', href: '#/wallpaper' },
+      { type: 'feature', text: 'Several pictures at once: make the pictures for the next 4 weeks, and for all your devices, then save them together. Weeks with no duties entered are left out.', href: '#/wallpaper' },
+      { type: 'update', text: 'The second line of the wallpaper heading now reads MMWGH PPMH, without 3rd Batch. Change it under Text on the Wallpaper screen.', href: '#/wallpaper' },
+      { type: 'update', text: 'Roster screenshot: a consultant on a yellow day (another activity) is now listed, as the surname followed by act.', href: '#/import' }
+    ]
+  },
+  {
     version: '1.2.1',
     date: '2026-12-28',
     title: 'Clock-out after a 24-hour duty',

@@ -25,10 +25,12 @@ window.HOWTO = {
     },
     {
       id: 'save', title: 'Save the wallpaper', summary: 'Put it on your lock screen',
-      body: ['Open **Wallpaper**, check the preview and tap **Save picture**. You can also press and hold the picture and save it to Photos.', 'On iPhone, open the picture in Photos, tap Share, then **Use as Wallpaper**. If the clock covers the table, raise **Space for the clock and widgets**.'],
+      body: ['Open **Wallpaper**, check the preview and tap **Save picture**. You can also press and hold the picture and save it to Photos.', 'On iPhone, open the picture in Photos, tap Share, then **Use as Wallpaper**. If the clock covers the table, raise **Space for the clock and widgets**.', 'For a tablet, choose it under **Phone or tablet**. A tablet turns, so choose how you hold it: **Both ways** makes a square picture that reads upright and sideways, with a smaller table; **Upright** and **Sideways** fill the screen one way only. When you set the picture as wallpaper, keep it centred and do not zoom. **4 weeks on one picture** shows a calendar instead of one week.', 'To make many pictures in one go, open **Several pictures at once**, choose **The next 4 weeks**, tick your other devices, and tap **Make the pictures**, then **Save all**. Weeks with no duties entered are left out. Your phone does not change its wallpaper by itself: set the new picture each week.'],
       tour: [
         { quick: true, at: '#/wallpaper', target: '#wp-save', title: 'Save the picture', text: 'Then set it as your lock screen from Photos.' },
-        { at: '#/wallpaper', target: '#c-top', optional: true, title: 'Room for the clock', text: 'Move this if the clock or your widgets cover the table.' }
+        { at: '#/wallpaper', target: '#c-top', optional: true, title: 'Room for the clock', text: 'Move this if the clock or your widgets cover the table.' },
+        { at: '#/wallpaper', target: '#c-phone', optional: true, title: 'Phone or tablet', text: 'Choose your device. Tablets are at the end of the list.' },
+        { at: '#/wallpaper', target: '#b-go', optional: true, title: 'Several at once', text: 'Makes the pictures for the next 4 weeks and for the devices you tick, to save together.' }
       ]
     }
   ]

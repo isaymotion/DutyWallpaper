@@ -10,6 +10,8 @@ Your duty schedule on your lock screen. It runs entirely in the browser, works o
 - Add schedule, weekly table: paste the roster from Google Sheets or Excel, or open a CSV. The surname is matched and the duties, posts, hours and seniors are read on the device (js/parse.js). Photos of the weekly table need Claude.
 - Schedule: edit days, add up to two events a day, fill the Pre-duty / Duty / From duty rotation.
 - Wallpaper: canvas picture at the phone's exact size, clear of the clock and lower buttons (js/draw.js). Lettering is DejaVu Sans, in fonts/ (free licence).
+- Tablets (iPad, Redmi Pad 2 9.7, Android tablets): upright, sideways, or a square picture whose middle reads both ways; a week with a consultants column, or 4 weeks on one picture (`tablet()` in js/draw.js).
+- Several pictures at once: the next 4 weeks, for every device ticked, saved together through the share sheet or as downloads.
 - Home screen with tiles for every screen and a What's new line.
 - Menu: docked sidebar on desktop (with a hide/show button), slide-in drawer on phones, plus a bottom tab bar (Home, Menu, What's new, About).
 - Search from the top bar (press `/`), with suggestions and a full results page at `#/search/<query>`.

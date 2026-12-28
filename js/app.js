@@ -692,9 +692,14 @@
   var P = window.DutyParse, W = window.DutyDraw, DG = window.DutyGrid, inClaude = !!window.claude;
   var sampleApi = null, saveApi = null, sampleState = inClaude ? 'wait' : 'no';
   var PHONES = [['1290x2796', 'iPhone 14 Pro Max'], ['1290x2796b', 'iPhone 15 Plus, 15 Pro Max, 16 Plus'], ['1320x2868', 'iPhone 16 Pro Max, 17 Pro Max'], ['1206x2622', 'iPhone 16 Pro, 17, 17 Pro'], ['1179x2556', 'iPhone 14 Pro, 15, 15 Pro, 16'], ['1170x2532', 'iPhone 12, 13, 14'], ['1080x2400', 'Most Android phones']];
-  var DEF = { name: 'Navarro', label: 'First year', sub: 'MMWGH PPMH 3rd Batch', notes: 'Clock in 7:00 AM (8:00 AM for a Saturday or Sunday 24-hour duty).\n8-hour duty ends at 5:00 PM. 24-hour duty ends at 5:00 PM the next day, or 8:00 AM when the next day is a Saturday or Sunday.', wkStart: '7:00 AM', weStart: '8:00 AM', end: '5:00 PM', weOut: '8:00 AM', consAll: true, partners: false, phone: '1290x2796', mode: 'lock', top: 800, bottom: 330, topColor: '#000000', guides: true, n: 7, start: '' };
+  var TABLETS = [['2064x2752t', 'iPad Pro 13-inch'], ['2048x2732t', 'iPad Air 13-inch, iPad Pro 12.9-inch'], ['1668x2420t', 'iPad Pro 11-inch (2024 and later)'], ['1640x2360t', 'iPad Air 11-inch, iPad 11-inch'], ['1280x2048t', 'Redmi Pad 2 9.7'], ['1600x2560t', 'Most Android tablets']];
+  function isTab(id) { return /t$/.test(id); }
+  function devName(id) { var hit = PHONES.concat(TABLETS).filter(function (p) { return p[0] === id; })[0]; return hit ? hit[1] : 'Phone'; }
+  function devSize(id) { return parseInt(id, 10) ? id.split('x').map(function (x) { return parseInt(x, 10); }) : [1290, 2796]; }
+  function topPct(c, id) { var v = +(c.tops || {})[id]; return v >= 12 && v <= 45 ? v : 26; }   // tablets: clock space, per cent of the screen height
+  var DEF = { name: 'Navarro', label: 'First year', sub: 'MMWGH PPMH', notes: 'Clock in 7:00 AM (8:00 AM for a Saturday or Sunday 24-hour duty).\n8-hour duty ends at 5:00 PM. 24-hour duty ends at 5:00 PM the next day, or 8:00 AM when the next day is a Saturday or Sunday.', wkStart: '7:00 AM', weStart: '8:00 AM', end: '5:00 PM', weOut: '8:00 AM', consAll: true, partners: false, phone: '1290x2796', mode: 'lock', top: 800, bottom: 330, topColor: '#000000', guides: true, n: 7, start: '', fit: 'both', view: 'week', pv: 'p', tops: {}, devs: [], bweeks: '4' };
   var POST = { pre: 'OPU', duty: 'ACIU/Admitting', from: 'Wards', off: '' };
-  function cfg() { var c = store.get('cfg', {}), o = {}; Object.keys(DEF).forEach(function (k) { o[k] = has(c, k) ? c[k] : DEF[k]; }); if (!o.start) o.start = monday(new Date()); return o; }
+  function cfg() { var c = store.get('cfg', {}), o = {}; Object.keys(DEF).forEach(function (k) { o[k] = has(c, k) ? c[k] : DEF[k]; }); if (!o.start) o.start = monday(new Date()); if (o.sub === 'MMWGH PPMH 3rd Batch') o.sub = DEF.sub; return o; }   // the old default second line, also when it was saved
   function setCfg(k, v) { var c = store.get('cfg', {}); c[k] = v; store.set('cfg', c); }
   function days() { return store.get('days', {}); }
   function saveDay(iso, d) { var a = days(); if (d) a[iso] = d; else delete a[iso]; store.set('days', a); }
@@ -711,7 +716,16 @@
     if (type === 'h24') return st + ' → ' + nx.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + (nx.getDay() % 6 === 0 ? c.weOut : c.end);   // 5 PM before any weekday, even a day off; morning only before Saturday or Sunday
     return '';
   }
-  function windowDays(c) { var a = days(), out = []; for (var i = 0; i < c.n; i++) { var iso = addDays(c.start, i); out.push({ iso: iso, d: a[iso] }); } return out; }
+  function daysFrom(start, n) { var a = days(), out = []; for (var i = 0; i < n; i++) { var iso = addDays(start, i); out.push({ iso: iso, d: a[iso] }); } return out; }
+  function windowDays(c) { return daysFrom(c.start, c.n); }
+  /* What DutyDraw.draw needs for one picture: device id (phone or tablet) and first day. Tablets: both ways, upright or sideways; a week, or 4 weeks on one picture. */
+  function picOpts(c, dev, start) {
+    var tab = c.mode === 'lock' && isTab(dev), sz = isTab(dev) && !tab ? [1290, 2796] : devSize(dev);
+    var o = { mode: c.mode, topColor: c.topColor, title: [c.name, c.label].filter(Boolean).join('  •  ').toUpperCase(), sub: c.sub, notes: c.notes, days: daysFrom(start, tab && c.view === 'month' ? 28 : c.n) };
+    if (tab) { o.layout = 'tab'; o.fit = c.fit; o.dev = sz; o.topPct = topPct(c, dev) / 100; o.view = c.view; }
+    else { o.width = sz[0]; o.height = sz[1]; o.top = c.top; o.bottom = c.bottom; }
+    return o;
+  }
   function evs(d) { return ((d && d.ev) || []).filter(function (e) { return e && (e.title || e.time || e.note); }); }
   function dutyTitle(d) { return d && W.TYPES[d.type] ? (d.type === 'act' && d.post ? d.post : W.TYPES[d.type][0] + (d.post ? ' (' + d.post + ')' : '')) : 'No duty entered'; }
   function chip(d) { return '<span class="dchip" style="background:' + (d && W.TYPES[d.type] ? W.TYPES[d.type][1] : 'var(--rule)') + '" aria-hidden="true"></span>'; }
@@ -1034,28 +1048,40 @@
   /* ----- Wallpaper: preview, settings, save ----- */
   var shot = { url: '', blob: null, seq: 0 };
   VIEWS.wallpaper = function () {
-    var c = cfg(), lock = c.mode === 'lock';
+    var c = cfg(), lock = c.mode === 'lock', tab = lock && isTab(c.phone), sz = devSize(c.phone);
+    var pv = !tab ? '' : c.fit === 'both' ? c.pv : c.fit === 'landscape' ? 'l' : 'p';
+    var frame = !tab ? '' : ' phone--tab' + (pv === 'l' ? ' phone--land' : pv === 'all' ? ' phone--all' : '');
+    var ar = !tab ? '' : ' style="aspect-ratio:' + (pv === 'l' ? sz[1] + '/' + sz[0] : pv === 'all' ? '1/1' : sz[0] + '/' + sz[1]) + '"';
+    function opt(p) { return '<option value="' + p[0] + '"' + (p[0] === c.phone ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }
+    clearBatch();
     return '<div class="wrap page"><header class="page__head"><h1>Wallpaper</h1></header><div class="wpgrid"><div class="wpleft">' +
       '<div class="acts mid savebar"><button type="button" class="btn btn--solid" id="wp-save" disabled>Save picture</button></div>' +
-      '<div class="phone' + (lock ? '' : ' phone--plain') + '"><img id="wp-img" alt="Your schedule wallpaper"><div id="wp-guide" class="guide" aria-hidden="true"' + (lock && c.guides ? '' : ' hidden') + '><i class="g-date">Monday, January 4</i><i class="g-time">9:41</i><i class="g-b g-l"></i><i class="g-b g-r"></i></div></div>' +
+      '<div class="phone' + (lock ? frame : ' phone--plain') + '"' + ar + '><img id="wp-img" alt="Your schedule wallpaper"><div id="wp-guide" class="guide" aria-hidden="true"' + (lock && c.guides && pv !== 'all' ? '' : ' hidden') + '><i class="g-date">Monday, January 4</i><i class="g-time">9:41</i><i class="g-b g-l"></i><i class="g-b g-r"></i></div></div>' +
       '<p id="wp-status" class="status mid" role="status" aria-live="polite">Or press and hold the picture, then choose Save to Photos.</p>' +
-      (lock ? '<label class="chk mid" for="wp-guides"><input type="checkbox" id="wp-guides"' + (c.guides ? ' checked' : '') + '> Preview the clock and buttons (not saved)</label>' : '') + '</div>' +
+      (tab && c.fit === 'both' ? segGroup('cpv', 'Preview the tablet', [['p', 'Upright'], ['l', 'Sideways'], ['all', 'Whole picture']], c.pv) : '') +
+      (lock && pv !== 'all' ? '<label class="chk mid" for="wp-guides"><input type="checkbox" id="wp-guides"' + (c.guides ? ' checked' : '') + '> Preview the clock' + (tab ? '' : ' and buttons') + ' (not saved)</label>' : '') + '</div>' +
       '<div class="wpright"><h2>Dates</h2>' + weekBar(c) + '<p><a href="#/schedule">Edit these days</a></p>' +
       '<h2>Text</h2><div class="card stackf">' + field('c-name', 'Name', c.name) + field('c-label', 'After your name', c.label) + field('c-sub', 'Second line, after the dates', c.sub) + '<label class="fld" for="c-notes"><span>Notes under the table</span><textarea id="c-notes" rows="5">' + esc(c.notes) + '</textarea></label></div>' +
       '<h2>Picture</h2><div class="card stackf">' + segGroup('cmode', 'Use it as', [['lock', 'Lock screen'], ['table', 'Table only, to share']], c.mode) +
-        (lock ? '<label class="fld" for="c-phone"><span>Phone</span><select id="c-phone">' + PHONES.map(function (p) { return '<option value="' + p[0] + '"' + (p[0] === c.phone ? ' selected' : '') + '>' + esc(p[1]) + '</option>'; }).join('') + '</select></label>' +
-          '<label class="fld" for="c-top"><span>Space for the clock and widgets</span><input type="range" id="c-top" min="500" max="1200" step="10" value="' + c.top + '"></label>' +
+        (lock ? '<label class="fld" for="c-phone"><span>Phone or tablet</span><select id="c-phone"><optgroup label="Phones">' + PHONES.map(opt).join('') + '</optgroup><optgroup label="Tablets">' + TABLETS.map(opt).join('') + '</optgroup></select></label>' +
+          (tab ? segGroup('cfit', 'You hold the tablet', [['both', 'Both ways'], ['portrait', 'Upright'], ['landscape', 'Sideways']], c.fit) +
+            '<p class="hint">' + (c.fit === 'both' ? 'Both ways makes a square picture. The tablet shows the middle of it upright and sideways, so the table is smaller. If the tablet asks, keep the picture centred and do not zoom.' : c.fit === 'portrait' ? 'Upright fills the screen, but the table is cut off when the tablet is turned sideways.' : 'Sideways fills the screen, but the table is cut off when the tablet is held upright.') + '</p>' +
+            segGroup('cview', 'Show', [['week', 'The dates above'], ['month', '4 weeks on one picture']], c.view) +
+            (c.view === 'month' ? '<p class="hint">4 weeks from the first day above. Consultants are left out to keep it readable.</p>' : '') +
+            '<label class="fld" for="c-ttop"><span>Space for the clock</span><input type="range" id="c-ttop" min="12" max="45" step="1" value="' + topPct(c, c.phone) + '"></label>'
+            : '<label class="fld" for="c-top"><span>Space for the clock and widgets</span><input type="range" id="c-top" min="500" max="1200" step="10" value="' + c.top + '"></label>') +
           segGroup('ctop', 'Colour behind the clock', [['#000000', 'Black'], ['#1F3A5F', 'Navy'], ['#5A4632', 'Brown']], c.topColor) +
-          '<label class="chk" for="c-bot"><input type="checkbox" id="c-bot"' + (c.bottom ? ' checked' : '') + '> Keep the flashlight and camera buttons clear</label>' : '') + '</div>' +
+          (tab ? '' : '<label class="chk" for="c-bot"><input type="checkbox" id="c-bot"' + (c.bottom ? ' checked' : '') + '> Keep the flashlight and camera buttons clear</label>') : '') + '</div>' +
+      (lock ? batchCard(c) : '') +
       '<details class="card more"><summary>Usual duty hours</summary><p>Used when the table gives no hours. Days already added keep their times.</p><div class="stackf">' + field('c-wkStart', 'Weekday start', c.wkStart) + field('c-weStart', 'Saturday and Sunday start', c.weStart) + field('c-end', 'End', c.end) + field('c-weOut', 'End of a 24-hour duty before a Saturday or Sunday', c.weOut) + '</div></details></div></div></div>';
   };
   function render() {
     var id = ++shot.seq;
     W.ready().then(function () {
       if (id !== shot.seq || !$('wp-img')) return;
-      var c = cfg(), sz = parseInt(c.phone, 10) ? c.phone.split('x').map(function (x) { return parseInt(x, 10); }) : [1290, 2796];
-      var cv = W.draw({ width: sz[0], height: sz[1], mode: c.mode, top: c.top, bottom: c.bottom, topColor: c.topColor, title: [c.name, c.label].filter(Boolean).join('  •  ').toUpperCase(), sub: c.sub, notes: c.notes, days: windowDays(c) });
+      var c = cfg(), cv = W.draw(picOpts(c, c.phone, c.start));
       cv.toBlob(function (b) {
+        cv.width = cv.height = 0;
         if (id !== shot.seq || !b || !$('wp-img')) return;
         if (shot.url) URL.revokeObjectURL(shot.url);
         shot.blob = b; shot.url = URL.createObjectURL(b); $('wp-img').src = shot.url; $('wp-save').disabled = false;
@@ -1065,7 +1091,7 @@
   function wpSay(m) { var s = $('wp-status'); if (s) s.textContent = m; }
   var HOLD = 'Press and hold the picture, then choose Save to Photos.';
   async function savePicture() {
-    var c = cfg(), name = 'duty-' + c.start + '.png', f = null;
+    var c = cfg(), name = picName(c, c.phone, c.start), f = null;
     try {
       if (inClaude) {
         if (!saveApi) saveApi = await window.claude.use('downloads');
@@ -1077,12 +1103,79 @@
       var a = document.createElement('a'); a.href = shot.url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); wpSay('Saved to your downloads.');
     } catch (e) { wpSay('Not saved. ' + HOLD); }
   }
+  /* ----- Several pictures at once: the coming weeks, and the other devices ----- */
+  var batch = { items: [], seq: 0 };
+  function clearBatch() { batch.seq++; batch.items.forEach(function (it) { URL.revokeObjectURL(it.url); }); batch.items = []; }
+  function picName(c, dev, start) { return 'duty-' + start + (dev === '1290x2796' ? '' : '-' + devName(dev).split(',')[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')) + '.png'; }
+  function batchDevs(c) { var all = PHONES.concat(TABLETS).map(function (p) { return p[0]; }); return [c.phone].concat((c.devs || []).filter(function (d) { return d !== c.phone && all.indexOf(d) >= 0; })); }
+  function batchCard(c) {
+    var on = batchDevs(c);
+    return '<h2>Several pictures at once</h2><div class="card stackf"><p class="lead">Make the pictures for the coming weeks, and for your other devices, in one go. Weeks with no duties entered are left out.</p>' +
+      segGroup('bweeks', 'Weeks, from the first day above', [['1', 'This week only'], ['4', 'The next 4 weeks']], String(c.bweeks) === '1' ? '1' : '4') +
+      '<details class="devs"><summary>Devices: <span id="b-sum">' + esc(on.map(devName).join('; ')) + '</span></summary><div class="stackf">' + PHONES.concat(TABLETS).map(function (p) {
+        return '<label class="chk" for="bd-' + p[0] + '"><input type="checkbox" id="bd-' + p[0] + '" data-dev="' + p[0] + '"' + (p[0] === c.phone ? ' checked disabled' : on.indexOf(p[0]) >= 0 ? ' checked' : '') + '> ' + esc(p[1]) + '</label>';
+      }).join('') + '</div></details>' +
+      '<div class="acts"><button type="button" class="btn btn--solid" id="b-go">Make the pictures</button></div><p id="b-status" class="status" role="status" aria-live="polite"></p><div id="b-out"></div></div>';
+  }
+  function bSay(m) { var s = $('b-status'); if (s) s.textContent = m; }
+  async function makeBatch() {
+    clearBatch();
+    var id = batch.seq, c = cfg(), weeks = String(c.bweeks) === '1' ? 1 : 4, jobs = [], skipped = [], made = [];
+    batchDevs(c).forEach(function (dev) {
+      var one = isTab(dev) && c.view === 'month';             // 4 weeks are already on that one picture
+      for (var i = 0; i < (one ? 1 : weeks); i++) jobs.push({ dev: dev, start: addDays(c.start, 7 * i) });
+    });
+    jobs = jobs.filter(function (j) {
+      j.o = picOpts(c, j.dev, j.start); j.range = W.range(j.o.days[0].iso, j.o.days[j.o.days.length - 1].iso);
+      var any = j.o.days.some(function (x) { return x.d && (W.TYPES[x.d.type] || evs(x.d).length); });
+      if (!any && skipped.indexOf(j.range) < 0) skipped.push(j.range);
+      return any;
+    });
+    $('b-out').innerHTML = ''; $('b-go').disabled = true;
+    await W.ready();
+    for (var k = 0; k < jobs.length; k++) {
+      if (id !== batch.seq || !$('b-out')) return;
+      bSay('Making picture ' + (k + 1) + ' of ' + jobs.length + '…');
+      await new Promise(function (ok) { setTimeout(ok, 30); });            // lets the line above show
+      var j = jobs[k], cv = W.draw(j.o), b = await new Promise(function (ok) { cv.toBlob(ok, 'image/png'); });
+      cv.width = cv.height = 0;
+      if (id !== batch.seq) return;
+      if (b) made.push({ blob: b, url: URL.createObjectURL(b), name: picName(c, j.dev, j.start), label: devName(j.dev).split(',')[0] + ', ' + j.range });
+    }
+    if (id !== batch.seq || !$('b-out')) { made.forEach(function (it) { URL.revokeObjectURL(it.url); }); return; }
+    batch.items = made; $('b-go').disabled = false;
+    var skip = skipped.length ? ' Left out, no duties entered: ' + skipped.join('; ') + '.' : '';
+    if (!made.length) { bSay('No duties are entered for these weeks. Add your schedule first.'); return; }
+    $('b-out').innerHTML = '<div class="bgrid">' + made.map(function (it) { return '<figure><img src="' + it.url + '" alt="' + esc(it.label) + '"><figcaption>' + esc(it.label) + '</figcaption></figure>'; }).join('') + '</div>' +
+      '<div class="acts"><button type="button" class="btn btn--solid" id="b-save">Save ' + (made.length > 1 ? 'all ' + made.length + ' pictures' : 'the picture') + '</button></div>';
+    bSay(made.length + (made.length > 1 ? ' pictures are' : ' picture is') + ' ready.' + skip);
+  }
+  async function saveBatch() {
+    var items = batch.items, n = items.length, files = [];
+    if (!n) return;
+    try {
+      if (inClaude) {
+        if (!saveApi) saveApi = await window.claude.use('downloads');
+        if (!saveApi) { bSay('Press and hold each picture, then choose Save to Photos.'); return; }
+        for (var i = 0; i < n; i++) await saveApi.save({ filename: items[i].name, data: items[i].blob });
+        bSay('Saved. If they went to Files, open them there and save them to Photos.'); return;
+      }
+      try { files = items.map(function (it) { return new File([it.blob], it.name, { type: 'image/png' }); }); } catch (e) { files = []; }
+      if (files.length && window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: files })) { await navigator.share({ files: files }); bSay('Done. Choose Save ' + (n > 1 ? n + ' Images' : 'Image') + ' to put ' + (n > 1 ? 'them' : 'it') + ' in Photos.'); return; }
+      for (var k = 0; k < n; k++) {
+        var a = document.createElement('a'); a.href = items[k].url; a.download = items[k].name; document.body.appendChild(a); a.click(); a.remove();
+        await new Promise(function (ok) { setTimeout(ok, 350); });
+      }
+      bSay('Saved ' + n + (n > 1 ? ' pictures' : ' picture') + ' to your downloads.');
+    } catch (e) { bSay('Not saved. Press and hold each picture, then choose Save to Photos.'); }
+  }
   AFTER.wallpaper = function () {
     wireWeek(); render();
     $('wp-save').addEventListener('click', savePicture);
     var pg = main.querySelector('.page'), timer = 0;
     pg.addEventListener('input', function (e) {
       var t = e.target, m = /^c-(name|label|sub|notes|wkStart|weStart|end|weOut|top)$/.exec(t.id);
+      if (t.id === 'c-ttop') { var tops = {}, old = cfg().tops || {}; Object.keys(old).forEach(function (k) { tops[k] = old[k]; }); tops[cfg().phone] = +t.value; setCfg('tops', tops); clearTimeout(timer); timer = setTimeout(render, 200); return; }
       if (!m) return;
       setCfg(m[1], m[1] === 'top' ? +t.value : t.value); clearTimeout(timer); timer = setTimeout(render, 200);
     });
@@ -1090,15 +1183,28 @@
       var t = e.target;
       if (t.name === 'cmode') { setCfg('mode', t.value); route({ keepScroll: true }); }
       else if (t.name === 'ctop') { setCfg('topColor', t.value); render(); }
-      else if (t.id === 'c-phone') { setCfg('phone', t.value); render(); }
+      else if (t.id === 'c-phone') { setCfg('phone', t.value); route({ keepScroll: true }); }
+      else if (t.name === 'cfit') { setCfg('fit', t.value); route({ keepScroll: true }); }
+      else if (t.name === 'cview') { setCfg('view', t.value); route({ keepScroll: true }); }
+      else if (t.name === 'cpv') { setCfg('pv', t.value); route({ keepScroll: true }); }
+      else if (t.name === 'bweeks') setCfg('bweeks', t.value);
+      else if (t.getAttribute('data-dev')) {
+        var c = cfg(), list = (c.devs || []).filter(function (d) { return d !== t.getAttribute('data-dev'); });
+        if (t.checked) list.push(t.getAttribute('data-dev'));
+        setCfg('devs', list); $('b-sum').textContent = batchDevs(cfg()).map(devName).join('; ');
+      }
       else if (t.id === 'c-bot') { setCfg('bottom', t.checked ? 330 : 0); render(); }
       else if (t.id === 'wp-guides') { setCfg('guides', t.checked); $('wp-guide').hidden = !t.checked; }
+    });
+    pg.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('#b-go, #b-save') : null;
+      if (b && b.id === 'b-go') makeBatch(); else if (b) saveBatch();
     });
   };
   SEARCH_INDEX.push(
     { title: 'Add schedule', text: 'Use a screenshot of the monthly roster, paste the duty table from Google Sheets or Excel, open a CSV file, or read a photo with Claude. Duty mates and consultants on duty.', href: '#/import', kind: 'Screen' },
     { title: 'Schedule', text: 'Edit days, duties, posts, times, who you are with, events, didactics, exams. Fill the duty rotation.', href: '#/schedule', kind: 'Screen' },
-    { title: 'Wallpaper', text: 'Preview and save the lock screen picture. Phone size, clock space, name, notes, colours, usual duty hours.', href: '#/wallpaper', kind: 'Screen' });
+    { title: 'Wallpaper', text: 'Preview and save the lock screen picture for a phone or a tablet (iPad, Redmi Pad, Android tablets). Upright, sideways or both ways, 4 weeks on one picture, several pictures at once for the next 4 weeks and for all your devices. Clock space, name, notes, colours, usual duty hours.', href: '#/wallpaper', kind: 'Screen' });
   if (inClaude) {
     document.documentElement.classList.add('in-claude');
     window.claude.use('sample').then(function (s) { sampleApi = s; sampleState = s ? 'yes' : 'no'; if (!reading) paintPhoto(); }, function () { sampleState = 'no'; paintPhoto(); });

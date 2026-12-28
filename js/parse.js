@@ -149,7 +149,7 @@
   }
 
   /* ----- Roster grid: one row per doctor, one column per day (cells from js/grid.js) ----- */
-  var CODE = { B: 'h24', P: 'h16', R: 'h8', Y: 'act', x: 'off' }, HRS = { B: '24h', P: '16h', R: '8h' };
+  var CODE = { B: 'h24', P: 'h16', R: 'h8', Y: 'act', x: 'off' }, HRS = { B: '24h', P: '16h', R: '8h', Y: 'act' }   /* a consultant on yellow (another activity) is listed as "Surname act" */;
   function surname(full) {
     var w = clean(String(full).replace(/^\s*\d+[.)]?\s+/, '').replace(/,?\s*\b(M\.?D\.?|R\.?N\.?|DPBP|FPPA|DPBPN)\b\.?/gi, '')).replace(/,\s*$/, '').split(' ').filter(Boolean);
     var suf = '';
