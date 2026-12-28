@@ -32,6 +32,9 @@ with sync_playwright() as p:
         png = base64.b64decode(pg.evaluate("()=>(" + GET + ")(document.getElementById('wp-img').src)").split(',')[1]); open(out + '/' + name + '.png', 'wb').write(png)
         ok = size(png) == want; print(('ok   ' if ok else 'FAIL ') + name, size(png)); ok or fails.append(name)
     cfg(start='2027-01-18', n=7, mode='lock', devs=[], bweeks='4')
+    # 1.4.1: a square saved by 1.3.0 or 1.4.0 (no fitSet) becomes Sideways; after that the tests choose the shape themselves
+    cfg(phone='2064x2752t', fit='both', view='week'); shot('ipad13-saved-square-becomes-sideways', (2752, 2064))
+    cfg(fitSet=1)
     for dev, nm, w, h in (('2064x2752t', 'ipad13', 2064, 2752), ('1280x2048t', 'redmi97', 1280, 2048)):
         for fit, want in (('both', (h, h)), ('portrait', (w, h)), ('landscape', (h, w))):
             for view in ('week', 'month'):
