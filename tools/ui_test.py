@@ -21,6 +21,13 @@ with sync_playwright() as p:
     pg.evaluate("document.getElementById('gr-add').scrollIntoView({block:'center'})"); bb = pg.locator('#gr-add').bounding_box()
     pg.mouse.click(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2); pg.wait_for_function("location.hash==='#/schedule'")
     d = json.loads(pg.evaluate("localStorage.getItem('dw:v1:days')")); print('days saved:', len(d))
+    for k in sorted(d):                                  # 1.2.0: consultants on every duty day, on call kept; mates only on 24h and 16h days
+        if d[k]['type'] in ('h8', 'act') and d[k].get('with'): errs.append(k + ': resident listed on an 8h or activity day')
+    k8 = next(k for k in sorted(d) if d[k]['type'] == 'h8' and k > month + '-03'); k24 = next(k for k in sorted(d) if d[k]['type'] == 'h24')
+    print('8h day:', k8, json.dumps(d[k8])); print('24h day:', k24, json.dumps(d[k24]))
+    print('8h days with consultants:', sum(1 for k in d if d[k]['type'] == 'h8' and d[k].get('cons')), 'of', sum(1 for k in d if d[k]['type'] == 'h8'))
+    d[k24]['ev'] = [{'title': 'Didactics', 'time': '1:00 PM', 'note': '', 'color': 'green'}]    # a day with an event: consultants and on call move to small lines
+    pg.evaluate("s=>localStorage.setItem('dw:v1:days',s)", json.dumps(d))
     pg.evaluate("s=>{var c=JSON.parse(localStorage.getItem('dw:v1:cfg')||'{}');c.start=s;c.n=7;localStorage.setItem('dw:v1:cfg',JSON.stringify(c))}", month + '-04')
     pg.goto('http://localhost:8765/#/schedule'); pg.goto('http://localhost:8765/#/wallpaper'); pg.wait_for_timeout(300); pg.reload(); pg.wait_for_selector('#wp-img')
     pg.wait_for_function("document.getElementById('wp-img').src.startsWith('blob:')"); pg.wait_for_timeout(500)
