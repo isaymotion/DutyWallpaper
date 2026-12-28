@@ -53,14 +53,14 @@ Passing: `PASS row matches`, 30 rows, total 32; the UI test prints the calendar,
 | v1.1.0 roster screenshot reader, review step, duty mates, consultants, new duty types and times | pushed to main, commit d9d47c9 |
 | January 2027 read (row 28) | correct against her confirmed row |
 | Design, offline and tour checks | pass |
-| Live site showing 1.1.0 | not confirmed (it still served 1.0.0 just after the push) |
+| Live site serving the 1.1.0 files | confirmed 28 Dec 2026 (changelog.js shows 1.1.0) |
 | Screenshot from her own phone, saving on her iPhone | not tested |
 | Claude artifact copy | still 1.0.0 |
 
 Confirmed January 2027, her row 28: 8 h duty Jan 1, 4-6, 11-15, 19-21, 25-29; 24 h duty Jan 7, 18, 22, 30; Bootcamp (yellow) Jan 8-10; off Jan 2-3, 16-17, 23-24, 31; total 32.
 
 ## 7. Next steps
-1. Confirm the live site shows 1.1.0, then have her try it on her iPhone with her own screenshot and paste the 30 names once.
+1. Have her try the live site on her iPhone with her own screenshot and paste the 30 names once.
 2. Get her answers on the open choices: is the 8:00 AM clock-out also right when the next day is an X on a weekday; should OC consultants appear on the wallpaper as "on call"; should consultants be listed on 8 h days by default.
 3. Update the Claude artifact copy to 1.1.0 if she still uses it.
 4. Ideas not built: reading the remarks to label yellow days; a month-at-a-glance wallpaper.
