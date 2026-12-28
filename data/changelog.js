@@ -4,6 +4,14 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.4.2',
+    date: '2026-12-28',
+    title: 'iPad sideways: a panel for your widgets',
+    items: [
+      { type: 'update', text: 'iPad held sideways: the lock screen widgets now have their own rounded panel down the left, and the table is a matching card beside it, instead of a black strip. Space on the left for widgets makes the panel wider or narrower; at 0 it is gone and the table fills the whole width.', href: '#/wallpaper' }
+    ]
+  },
+  {
     version: '1.4.1',
     date: '2026-12-28',
     title: 'Tablet pictures are made sideways',

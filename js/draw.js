@@ -119,12 +119,20 @@ if (max && w > max) {
     if (fit === 'portrait') { cw = w; ch = h; x0 = 0; y0 = h * tp; bw = w; bh = h * .965 - y0; }
     else if (fit === 'landscape') { cw = h; ch = w; x0 = h * (o.leftPct || 0); y0 = w * tp; bw = h - x0; bh = w * (o.botPct || .97) - y0; }   // leftPct: the widgets down the left side of an iPad; botPct: the Focus name at the bottom
     else { var ox = (h - w) / 2, pad = w * .012; cw = ch = h; x0 = ox + pad; bw = w - 2 * pad; y0 = Math.max(h * tp, ox + w * tp); bh = ox + w * .97 - y0; }
+    var side = fit === 'landscape' && x0 > 0, gap = cw * .011;
+    if (side) bw -= gap;
     var cv = document.createElement('canvas'), g = cv.getContext('2d'), asp = bw / bh;
+    function round(x, y, w2, h2, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w2, y, x + w2, y + h2, r); g.arcTo(x + w2, y + h2, x, y + h2, r); g.arcTo(x, y + h2, x, y, r); g.arcTo(x, y, x + w2, y, r); g.closePath(); }
     var kind = o.view === 'month' ? 'month' : fit === 'landscape' && n <= 8 ? 'across' : 'rows';
     var W = kind === 'across' ? (bw >= 2400 ? 2200 : 1900) : kind === 'month' ? (asp >= 1.7 ? 2100 : asp >= 1.1 ? 1700 : 1400) : (asp >= 1.1 ? 1700 : 1500);
     var S = bw / W, H = bh / S, m = 24, NAVY = '#1F3A5F';
     cv.width = Math.round(cw); cv.height = Math.round(ch);
     g.fillStyle = o.topColor || '#000000'; g.fillRect(0, 0, cv.width, cv.height);
+    if (side) {   // the lock screen widgets get their own rounded panel, as tall as the picture; the table is a matching card beside it
+      var gr = g.createLinearGradient(0, gap, 0, y0 + bh); gr.addColorStop(0, '#2B4C78'); gr.addColorStop(1, NAVY);
+      round(gap, gap, x0 - 2 * gap, y0 + bh - gap, gap * 1.5); g.fillStyle = gr; g.fill();
+      round(x0, y0, bw, bh, gap * 1.5); g.clip();
+    }
     g.translate(x0, y0); g.scale(S, S); g.textBaseline = 'middle';
     function font(px, b) { g.font = (b ? '700 ' : '400 ') + px + 'px ' + FACE; }
     function box(x, y, bw2, bh2, c) { g.fillStyle = c; g.fillRect(x, y, bw2, bh2); }
@@ -158,7 +166,7 @@ if (max && w > max) {
     function label(d, T) { return d.type === 'act' && d.post ? String(d.post).toUpperCase() : T[0] + (d.post ? ' (' + d.post + ')' : ''); }
     function events(d) { return (d.ev || []).filter(function (e) { return e && (e.title || e.time || e.note); }); }
     var sub = range(o.days[0].iso, o.days[n - 1].iso) + (o.sub ? '  •  ' + o.sub : '');
-    box(0, 0, W, fit === 'both' || (fit === 'landscape' && o.botPct) ? H : (ch - y0) / S, '#FFFFFF');
+    box(0, 0, W, fit === 'both' || side || (fit === 'landscape' && o.botPct) ? H : (ch - y0) / S, '#FFFFFF');
     if (kind === 'rows') rows(); else if (kind === 'across') across(); else month();
     return cv;
 
