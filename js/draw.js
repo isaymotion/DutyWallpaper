@@ -163,7 +163,23 @@ if (max && w > max) {
     function items(t, px, ww) {          // a name and its hours stay on one line; what follows a semicolon (consultants on an activity) starts a new line
       return wrap(String(t || '').split(/;\s*/).map(function (part) { return part.split(/,\s*/).map(function (x) { return x.trim().replace(/\s+/g, '\u00a0'); }).filter(Boolean).join(', '); }).filter(Boolean).join('\n'), px, ww);
     }
-    function label(d, T) { return d.type === 'act' && d.post ? String(d.post).toUpperCase() : T[0] + (d.post ? ' (' + d.post + ')' : ''); }
+    function label(d, T) { return d.type === 'act' && d.post ? (String(d.post).replace(/^\s*(PPMH|MMWGH)\s+(?=\S)/i, '')).toUpperCase() : T[0] + (d.post ? ' (' + d.post + ')' : ''); }
+    /* An activity's name is written in full: without a leading PPMH or MMWGH (the heading says it), on two lines when one is too narrow, on three when two would make it small. -> stack() lines */
+    function two(s, px, ww, scale) {
+      s = String(s || '').trim(); if (!s) return [];
+      var p, out, fits;
+      for (p = px; p >= 11; p--) {
+        font(p * scale, 1); if (p === px && g.measureText(s).width <= ww) return [[s, px, 1]];
+        out = []; var line = '';
+        s.split(/\s+/).forEach(function (x) { var q = line ? line + ' ' + x : x; if (line && g.measureText(q).width > ww) { out.push(line); line = x; } else line = q; });
+        out.push(line); fits = out.length <= (p < 25 ? 3 : 2) && out.every(function (l) { return g.measureText(l).width <= ww; });
+        if (fits) break;
+      }
+      if (out.length > 3) out = out.slice(0, 2).concat(out.slice(2).join(' '));
+      return out.map(function (l) { return [l, Math.max(11, p), 1]; });
+    }
+    function title(d, T, px, ww, scale) { return d.type === 'act' && d.post ? two(label(d, T), px, ww, scale) : [[label(d, T), px, 1]]; }
+    function evName(s) { return String(s || '').replace(/\s*\([^()]*holiday[^()]*\)\s*$/i, '') || String(s || ''); }
     function events(d) { return (d.ev || []).filter(function (e) { return e && (e.title || e.time || e.note); }); }
     var sub = range(o.days[0].iso, o.days[n - 1].iso) + (o.sub ? '  •  ' + o.sub : '');
     box(0, 0, W, fit === 'both' || side || (fit === 'landscape' && o.botPct) ? H : (ch - y0) / S, '#FFFFFF');
@@ -184,7 +200,7 @@ if (max && w > max) {
         var D = date(it.iso), d = it.d || {}, we = D.getDay() % 6 === 0, bh2 = rh - 2 * gap, T = TYPES[d.type];
         box(m, y, inW, rh, we ? '#FAF6EA' : i % 2 ? '#F4F6F8' : '#FFFFFF');
         text(DAY[D.getDay()], xD + cD / 2, y + rh * .35, 45 * f, 1, NAVY, 'center', cD - 16); text(MON[D.getMonth()] + ' ' + D.getDate(), xD + cD / 2, y + rh * .66, 35 * f, 0, NAVY, 'center', cD - 16);
-        if (T) { box(xU + 8, y + gap, cU - 12, bh2, T[1]); stack([[label(d, T), 37, 1], [d.time, 32, 0], [d.with ? 'With: ' + d.with : '', 32, 1]], xU + 28, y + gap, bh2, 'left', cU - 52, f); }
+        if (T) { box(xU + 8, y + gap, cU - 12, bh2, T[1]); stack(title(d, T, 37, cU - 52, f).concat([[d.time, 32, 0], [d.with ? 'With: ' + d.with : '', 32, 1]]), xU + 28, y + gap, bh2, 'left', cU - 52, f); }
         if (d.cons || d.oc) {
           box(xC + 4, y + gap, cC - 8, bh2, NAVY); var cl = [], cp = consParts(d);
           items(cp.duty, 29, cC - 44).slice(0, 4).forEach(function (x) { cl.push([x, 29, 0]); });
@@ -196,7 +212,7 @@ if (max && w > max) {
         ev.forEach(function (e, j) {
           var eh = (bh2 - (k - 1) * 6) / k, ey = y + gap + j * (eh + 6);
           box(xE + 4, ey, cE - 8, eh, EVENTS[e.color] || EVENTS.purple);
-          var ln = [[e.title, 34, 1], [e.time, 31, 0]];
+          var ln = (k === 1 ? two(evName(e.title), 34, cE - 36, f) : [[evName(e.title), 34, 1]]).concat([[e.time, 31, 0]]);
           if (k === 1) String(e.note || '').split('\n').forEach(function (x) { ln.push([x.trim(), 27, 0]); }); else ln[1][0] = [e.time, String(e.note || '').replace(/\n/g, ', ')].filter(Boolean).join(' • ');
           stack(ln, xE + cE / 2, ey, eh, 'center', cE - 36, f);
         });
@@ -220,7 +236,7 @@ if (max && w > max) {
         box(x, yy, cw2, hh, we ? '#FAF6EA' : '#F4F6F8');
         var a = hh * (hasC ? .36 : .5), c = hasC ? hh * (k ? .4 : .64) : 0, e = hh - a - c;
         if (T) {
-          box(x + g2, yy + g2, cw2 - 2 * g2, a - g2, T[1]); var ln = [[label(d, T), 36, 1]];
+          box(x + g2, yy + g2, cw2 - 2 * g2, a - g2, T[1]); var ln = title(d, T, 36, cw2 - 34, sc);
           wrap(d.time, 29, cw2 - 40).slice(0, 3).forEach(function (s) { ln.push([s, 29, 0]); }); ln.push([d.with ? 'With: ' + d.with : '', 30, 1]);
           stack(ln, x + cw2 / 2, yy + g2, a - g2, 'center', cw2 - 34, sc);
         }
@@ -234,7 +250,7 @@ if (max && w > max) {
         ev.forEach(function (v, j) {
           var eh = (e - g2 - k * g2) / k, ey = yy + a + c + g2 + j * (eh + g2);
           box(x + g2, ey, cw2 - 2 * g2, eh, EVENTS[v.color] || EVENTS.purple);
-          stack([[v.title, 32, 1], [v.time, 29, 0], [k === 1 ? String(v.note || '').replace(/\n/g, ', ') : '', 24, 0]], x + cw2 / 2, ey, eh, 'center', cw2 - 34, sc);
+          stack(two(evName(v.title), 32, cw2 - 34, sc).concat([[v.time, 29, 0], [k === 1 ? String(v.note || '').replace(/\n/g, ', ') : '', 24, 0]]), x + cw2 / 2, ey, eh, 'center', cw2 - 34, sc);
         });
       });
       notes.forEach(function (s, i) { text(s, W / 2, y + dh + hh + 26 + i * 34, 24, 0, '#222222', 'center', W - 70); });
@@ -261,7 +277,7 @@ if (max && w > max) {
           items(d.with ? 'With: ' + d.with : '', 25, lw).slice(0, 2).forEach(function (s) { ln.push([s, 25, 1]); });
           stack(ln, x + cw2 / 2, by, bb, 'center', cw2 - 22, sc);
         }
-        ev.forEach(function (v, q) { var ey = by + bb + 4 + q * (eh + 4); box(x + 5, ey, cw2 - 10, eh, EVENTS[v.color] || EVENTS.purple); text([v.title, v.time].filter(Boolean).join(', '), x + cw2 / 2, ey + eh / 2 + 1, 22 * sc, 1, '#FFFFFF', 'center', cw2 - 22); });
+        ev.forEach(function (v, q) { var ey = by + bb + 4 + q * (eh + 4); box(x + 5, ey, cw2 - 10, eh, EVENTS[v.color] || EVENTS.purple); text([evName(v.title), v.time].filter(Boolean).join(', '), x + cw2 / 2, ey + eh / 2 + 1, 22 * sc, 1, '#FFFFFF', 'center', cw2 - 22); });
       });
       g.strokeStyle = '#C9CED4'; g.lineWidth = 1.6; g.beginPath();
       for (var r = 0; r <= wk; r++) { g.moveTo(m, y + r * hh); g.lineTo(W - m, y + r * hh); }

@@ -206,6 +206,7 @@
      o.rem (from remarks()): a consultant named in its on-call list is on call on the listed days only, also when the cell is yellow;
      their other white cells with writing are leave and are not listed. Consultants never named there keep the rule above.
      Entries then also carry act (the activity of my yellow day) and hol (a holiday that day).
+     o.leave {'row-day': 1} (0-based): cells she marked as leave in the review; they are not on call. unsure: the rows whose on call was read by colour only.
      o.act === false leaves out consultants on yellow. They are listed after the others as "Activity: A, B". */
   function roster(cells, o) {
     var out = { entries: [], total: 0, unread: [], warnings: [] }, mine = cells[o.me] || [], names = cells.map(function (_, i) { return (o.names || [])[i] || ''; }), label = shortNames(names);
@@ -217,7 +218,7 @@
       out.total += c === 'B' ? 3 : c === 'P' ? 2 : c === 'R' || c === 'Y' ? 1 : 0;
       if (c === 'o') out.unread.push(d + 1);
       if (!type) return;
-      var mates = [], cons = [], oc = [], away = [], on = {}, extra = [], act = '', hol = '';
+      var mates = [], cons = [], oc = [], away = [], on = {}, extra = [], unsure = [], act = '', hol = '';
       var long = type === 'h24' || type === 'h16';
       if (rem) {
         (rem.oncall[d + 1] || []).forEach(function (nm) { var i = consRow(nm); if (i >= 0) on[i] = 1; else if (extra.indexOf(nm) < 0) extra.push(nm); });
@@ -234,13 +235,13 @@
           if (on[i]) oc.push(label[i]);
           else if (k === 'Y') { if (o.act !== false) away.push(label[i]); }
           else if (HRS[k]) cons.push(label[i] + ' ' + HRS[k]);
-          else if (k === 'o' && !covered[i]) oc.push(label[i]);
+          else if (k === 'o' && !covered[i]) { unsure.push(i); if (!(o.leave && o.leave[i + '-' + d])) oc.push(label[i]); }
         }
         else if (long && (k === 'B' || k === 'P')) mates.push(label[i] + (k === 'P' ? ' 16h' : ''));
       });
       var nx = mine[d + 1];
       if (long || (o.all && type !== 'off')) oc = oc.concat(extra);
-      out.entries.push({ iso: iso(dt), code: c, type: type, with: mates.join(', '), cons: [cons.join(', '), away.length ? 'Activity: ' + away.join(', ') : ''].filter(Boolean).join('; '), oc: oc.join(', '), act: act, hol: hol, nextOff: nx === 'x' || nx === 'o' });
+      out.entries.push({ iso: iso(dt), code: c, type: type, with: mates.join(', '), cons: [cons.join(', '), away.length ? 'Activity: ' + away.join(', ') : ''].filter(Boolean).join('; '), oc: oc.join(', '), act: act, hol: hol, unsure: unsure, nextOff: nx === 'x' || nx === 'o' });
     });
     return out;
   }

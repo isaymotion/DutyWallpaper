@@ -4,6 +4,17 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.6.0',
+    date: '2026-12-29',
+    title: 'On call or leave, and the last screenshot kept',
+    items: [
+      { type: 'feature', text: 'On call or leave? In the review of a roster screenshot, each consultant cell that has writing but no colour is shown enlarged with a tick box. Remove the tick if it is leave, and that consultant is not shown as on call.', href: '#/import' },
+      { type: 'feature', text: 'The last roster screenshot is kept on this device with your corrections, so you can open it again and make the roster pictures later. It is not sent anywhere and is not in the backup file. Delete it removes it.', href: '#/import' },
+      { type: 'feature', text: 'Count my 16-hour duties too: a tick box above Make roster pictures.', href: '#/import' },
+      { type: 'update', text: 'On tablets, a long activity or holiday name now goes on two or three lines and is no longer cut. PPMH or MMWGH at the start of an activity is left out there, because the heading already says it.' }
+    ]
+  },
+  {
     version: '1.5.0',
     date: '2026-12-29',
     title: 'Pictures of the roster',

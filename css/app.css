@@ -426,3 +426,5 @@ input[type=file]:focus-visible+*,label.btn:has(+input:focus-visible){outline:3px
 .gday--o{border:2px dashed var(--accent)}.gday--n{color:var(--ink-3)}
 .gh{margin:6px 0 0;font-size:1.1rem}#gr-rm{margin-top:0}.nlist{gap:8px}#gr-nm{margin-top:0}
 .rview{margin:0 0 12px}.rview .shot{max-height:none}.rview .shot img{min-width:0;max-width:none;height:auto;background:#fff}.rview figcaption{font-size:.85rem;color:var(--ink-2);margin-top:6px}#gr-vsay:empty{display:none}
+.lastshot{border:1px solid var(--rule);border-radius:10px;padding:12px}.lastshot p{margin:0 0 10px}.lastshot small{display:block;color:var(--ink-2)}#gr-last:empty{display:none}
+.ocrow{margin:12px 0 0}.occells{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.occell{display:flex;flex-direction:column;gap:4px;align-items:center;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;min-width:92px;cursor:pointer}.occell img{width:76px;height:auto;background:#fff;border:1px solid var(--rule)}.occell span{display:flex;gap:8px;align-items:center;min-height:36px;font-size:.9rem;white-space:nowrap}.occell input{width:22px;height:22px;accent-color:var(--accent);flex:none}

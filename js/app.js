@@ -699,7 +699,7 @@
   function topPct(c, id) { var v = +(c.tops || {})[id]; return v >= 12 && v <= 45 ? v : id === '1280x2048t' ? 29 : 26; }   // tablets: clock space, per cent of the screen height. The Redmi Pad 2 9.7 clock ends lower (26 per cent of the height, sideways)
   function isIpad(id) { return devName(id).indexOf('iPad') === 0; }
   function leftPct(c, id) { var l = c.lefts || {}, v = +l[id]; return has(l, id) && v >= 0 && v <= 30 ? v : isIpad(id) ? 17 : 0; }   // tablets held sideways: room on the left for the lock screen widgets, per cent of the width. An iPad puts them there
-  var DEF = { name: 'Navarro', label: 'First year', sub: 'MMWGH PPMH', notes: 'Clock in 7:00 AM (8:00 AM for a Saturday or Sunday 24-hour duty).\n8-hour duty ends at 5:00 PM. 24-hour duty ends at 5:00 PM the next day, or 8:00 AM when the next day is a Saturday or Sunday.', wkStart: '7:00 AM', weStart: '8:00 AM', end: '5:00 PM', weOut: '8:00 AM', consAll: true, consAct: true, partners: false, phone: '1290x2796', mode: 'lock', top: 800, bottom: 330, topColor: '#000000', guides: true, n: 7, start: '', fit: 'landscape', view: 'week', pv: 'p', tops: {}, lefts: {}, devs: [], bweeks: '4' };
+  var DEF = { name: 'Navarro', label: 'First year', sub: 'MMWGH PPMH', notes: 'Clock in 7:00 AM (8:00 AM for a Saturday or Sunday 24-hour duty).\n8-hour duty ends at 5:00 PM. 24-hour duty ends at 5:00 PM the next day, or 8:00 AM when the next day is a Saturday or Sunday.', wkStart: '7:00 AM', weStart: '8:00 AM', end: '5:00 PM', weOut: '8:00 AM', consAll: true, consAct: true, views16: false, partners: false, phone: '1290x2796', mode: 'lock', top: 800, bottom: 330, topColor: '#000000', guides: true, n: 7, start: '', fit: 'landscape', view: 'week', pv: 'p', tops: {}, lefts: {}, devs: [], bweeks: '4' };
   var POST = { pre: 'OPU', duty: 'ACIU/Admitting', from: 'Wards', off: '' };
   function cfg() { var c = store.get('cfg', {}), o = {}; Object.keys(DEF).forEach(function (k) { o[k] = has(c, k) ? c[k] : DEF[k]; }); if (!o.start) o.start = monday(new Date()); if (o.sub === 'MMWGH PPMH 3rd Batch') o.sub = DEF.sub; if (o.fit === 'both' && !c.fitSet) o.fit = 'landscape'; return o; }   // 1.4.1: Sideways is the usual tablet picture; a square saved by 1.3.0 or 1.4.0 becomes Sideways until Both ways is chosen again   // the old default second line, also when it was saved
   function setCfg(k, v) { var c = store.get('cfg', {}); c[k] = v; store.set('cfg', c); }
@@ -787,9 +787,37 @@
   function ymOf(y, m) { return y + '-' + (m < 9 ? '0' : '') + (m + 1); }
   function setRoster(k, v) { var r = rosterCfg(); r[k] = v; store.set('roster', r); }
   function namesList() { return rosterCfg().names.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
+  /* The last screenshot and the corrections made to it, in IndexedDB on this device only. It is not part of the backup file and is never sent anywhere.
+     Record 'last': { buf, type, y, m, me, cells, labels, leave, at }. Everything works without it (private browsing, blocked storage). */
+  var shotSeq = 0, shotT = 0;
+  function shotDb(mode, fn) {
+    return new Promise(function (ok) {
+      var rq; try { rq = indexedDB.open(PREFIX + 'shot', 1); } catch (e) { ok(null); return; }
+      rq.onupgradeneeded = function () { rq.result.createObjectStore('shot'); };
+      rq.onerror = rq.onblocked = function () { ok(null); };
+      rq.onsuccess = function () {
+        var db = rq.result, out = null;
+        try {
+          var tx = db.transaction('shot', mode), r = fn(tx.objectStore('shot')); if (r) r.onsuccess = function () { out = r.result; };
+          tx.oncomplete = function () { db.close(); ok(mode === 'readonly' ? out || null : true); }; tx.onerror = tx.onabort = function () { db.close(); ok(null); };
+        } catch (e) { db.close(); ok(null); }
+      };
+    });
+  }
+  function shotGet() { return shotDb('readonly', function (s) { return s.get('last'); }); }
+  function shotDel() { shotSeq++; clearTimeout(shotT); if (G) G.buf = null; return shotDb('readwrite', function (s) { s.delete('last'); }); }
+  function shotPut() { if (!G || !G.buf) return Promise.resolve(null); var o = { buf: G.buf, type: G.type, y: G.y, m: G.m, me: G.me, cells: G.cells, labels: G.labels, leave: G.leave, at: Date.now() }; return shotDb('readwrite', function (s) { s.put(o, 'last'); }); }
+  function shotSoon() { clearTimeout(shotT); shotT = setTimeout(shotPut, 400); }
+  function paintLast() {
+    var id = ++shotSeq;
+    shotGet().then(function (s) {
+      var el = $('gr-last'); if (id !== shotSeq || !el) return;
+      el.innerHTML = !s ? '' : '<div class="lastshot"><p><b>Last screenshot: ' + esc(new Date(s.y, s.m, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })) + '</b><small>Kept on this device with your corrections, so you can make the roster pictures again.</small></p><div class="acts"><button type="button" class="btn" id="gr-reopen">Open it again</button><button type="button" class="btn" id="gr-forget">Delete it</button></div></div>';
+    });
+  }
   function gridCard() {
     var r = rosterCfg(), t = new Date(), m = new Date(t.getFullYear(), t.getMonth() + (t.getDate() > 20 ? 1 : 0), 1), n = namesList().length, nt = monthNotes(ymOf(m.getFullYear(), m.getMonth()));
-    return '<h2>Use a screenshot of the monthly roster</h2><div class="card stackf" id="gr-card"><p class="lead">For the table with one row per doctor and one column per day. The colours are read on this device: blue is 24 hours, purple 16, red 8, yellow other activities. The picture is not sent anywhere.</p>' +
+    return '<h2>Use a screenshot of the monthly roster</h2><div class="card stackf" id="gr-card"><p class="lead">For the table with one row per doctor and one column per day. The colours are read on this device: blue is 24 hours, purple 16, red 8, yellow other activities. The picture is not sent anywhere; the last one is kept on this device until you delete it.</p><div id="gr-last"></div>' +
       '<div class="two"><label class="fld" for="gr-month"><span>Month of the table</span><input type="month" id="gr-month" value="' + m.getFullYear() + '-' + (m.getMonth() < 9 ? '0' : '') + (m.getMonth() + 1) + '"></label>' +
       '<label class="fld" for="gr-cons"><span>Consultant rows at the top</span><input type="number" id="gr-cons" min="0" max="60" inputmode="numeric" value="' + esc(r.cons) + '"></label></div>' +
       '<details class="more" id="gr-nm"' + (n ? '' : ' open') + '><summary>Names in the table (<span id="gr-count">' + n + '</span> saved)</summary><p>One per line, from the first row to the last, as written in the table. They stay on this device and are used to name who is on duty with you. Without them, people are shown as row numbers.</p>' +
@@ -798,7 +826,7 @@
       '<label class="sr-only" for="gr-notes">Notes under the table</label><textarea id="gr-notes" rows="6" spellcheck="false" placeholder="Jan 8-10: Residency Bootcamp&#10;Jan 11 - Foundation Day (Non-working holiday)&#10;On-Call for Weekends, Holidays, Events:&#10;Jan 2 - Dr. Santos&#10;Jan 9 &amp; 21 - Dr. Garcia">' + esc(nt) + '</textarea></details>' +
       '<div class="acts"><label class="btn btn--solid" for="gr-img">Choose screenshot</label><input class="sr-only" type="file" id="gr-img" accept="image/*"></div></div>';
   }
-  function loadGrid(file) {
+  function loadGrid(file, kept) {          // kept: the saved record, when the last screenshot is opened again
     say('Reading the picture.'); $('im-out').innerHTML = ''; G = null;
     var mv = ($('gr-month').value || '').split('-'), yr = +mv[0], mo = +mv[1] - 1;
     if (!yr || !(mo >= 0)) { say('Choose the month of the table first.', true); return; }
@@ -811,7 +839,9 @@
       if (g.error) { say(g.error, true); return; }
       var me = P.findRow(namesList(), cfg().name), saved = rosterCfg().row;
       if (me < 0 || me >= g.cells.length) me = saved >= 0 && saved < g.cells.length ? saved : -1;
-      G = { cv: cv, g: g, cells: g.cells, y: yr, m: mo, n: n, me: me, labels: {} };
+      var mine = G = { cv: cv, g: g, cells: g.cells, y: yr, m: mo, n: n, me: me, labels: {}, leave: {} };
+      if (kept && kept.cells && kept.cells.length === g.cells.length) { G.cells = g.cells = kept.cells; G.labels = kept.labels || {}; G.leave = kept.leave || {}; if (kept.me >= 0) G.me = kept.me; }
+      if (file.arrayBuffer) file.arrayBuffer().then(function (buf) { mine.buf = buf; mine.type = file.type || 'image/png'; if (G === mine) shotPut().then(paintLast); }).catch(function () {});
       paintGrid(); $('im-status').scrollIntoView({ block: 'start', behavior: 'smooth' });
     };
     im.onerror = function () { URL.revokeObjectURL(u); say('That picture could not be opened. Try a screenshot or a JPEG.', true); };
@@ -849,7 +879,7 @@
     if (G.me < 0) { out.innerHTML = '<section class="card stackf">' + callout() + pick + '</section>'; say('Found ' + g.cells.length + ' rows. Choose your row.'); return; }
     var mon = new Date(G.y, G.m, 1).toLocaleDateString('en-US', { month: 'short' }), cons = Math.max(0, Math.min(g.cells.length, +rosterCfg().cons || 0));
     var rem = P.remarks(monthNotes(ymOf(G.y, G.m)), G.m), hasRem = rem.acts.length || Object.keys(rem.oncall).length;
-    var r = G.r = P.roster(G.cells, { year: G.y, month: G.m, me: G.me, cons: cons, names: names, all: cfg().consAll, act: cfg().consAct, rem: rem, myName: cfg().name }), mine = G.cells[G.me], act = actRuns();
+    var r = G.r = P.roster(G.cells, { year: G.y, month: G.m, me: G.me, cons: cons, names: names, all: cfg().consAll, act: cfg().consAct, rem: rem, leave: G.leave, myName: cfg().name }), mine = G.cells[G.me], act = actRuns();
     function runLabel(x) {       // the activity of a run of yellow days, when the notes give one name for all of it
       if (G.labels[x[0]] !== undefined) return G.labels[x[0]];
       var got = r.entries.filter(function (e) { var d = +e.iso.slice(8) - 1; return d >= x[0] && d <= x[1]; }).map(function (e) { return e.act; });
@@ -867,24 +897,37 @@
     for (var i = 0; i < first; i++) cal += '<span></span>';
     mine.forEach(function (c, d) { cal += '<button type="button" class="gday gday--' + (c || 'n') + '" data-d="' + d + '" aria-label="' + mon + ' ' + (d + 1) + ': ' + esc(c === 'B' ? '24-hour duty' : c === 'P' ? '16-hour duty' : c === 'R' ? '8-hour duty' : c === 'Y' ? 'other activity' : c === 'x' ? 'off' : c === 'o' ? 'not read' : 'empty') + '. Tap to change."><small>' + (d + 1) + '</small><b>' + CTXT[c] + '</b></button>'; });
     var shown = r.entries.filter(function (e) { return e.type === 'h24' || e.type === 'h16' || (cfg().consAll && e.type !== 'off'); });
+    var unsure = {}, nUn = 0;     // consultants read as on call by colour only: the cell itself, enlarged, with a tick box
+    r.entries.forEach(function (e) { (e.unsure || []).forEach(function (i) { (unsure[i] = unsure[i] || []).push(+e.iso.slice(8) - 1); nUn++; }); });
+    var short = P.shortNames(g.cells.map(function (_, i) { return names[i] || ''; }));
+    var ocHtml = !nUn ? '' : '<details class="more" id="gr-oc"' + ((G.ocOpen === undefined ? nUn <= 12 : G.ocOpen) ? ' open' : '') + '><summary>On call or leave? (' + nUn + (nUn === 1 ? ' cell' : ' cells') + ' to check)</summary><p>These cells have writing but no colour, on days you have duty. Keep the tick if the cell says OC. Remove it if it says leave, such as OIL, SLP, FL or OFF.</p>' +
+      Object.keys(unsure).map(Number).sort(function (a, z) { return a - z; }).map(function (i) {
+        var rw = g.rows[i];
+        return '<div class="ocrow" role="group" aria-label="' + esc(short[i]) + '"><b>' + esc(short[i]) + '</b><div class="occells">' + unsure[i].map(function (d) {
+          var key = i + '-' + d, x0 = g.left + d * g.cw;
+          return '<label class="occell" for="oc-' + key + '"><img src="' + cropURL(x0 + 1, rw.y0, x0 + g.cw - 1, rw.y1, Math.max(2, Math.min(5, 150 / g.cw))) + '" alt="The cell in the picture"><span><input type="checkbox" id="oc-' + key + '" data-oc="' + key + '"' + (G.leave[key] ? '' : ' checked') + '> ' + mon + ' ' + (d + 1) + '</span></label>';
+        }).join('') + '</div></div>';
+      }).join('') + '</details>';
     say('Found your row. Compare it with the picture before adding.');
     out.innerHTML = '<section class="card stackf">' + callout() + pick +
       '<div class="gname"><img src="' + cropURL(0, b.y0, g.left, b.y1, 3) + '" alt="Your row in the picture, to check it is you"></div>' +
       '<div class="shot shot--fit"><img src="' + stripURL() + '" alt="The dates and your row from the picture, enlarged"></div>' +
       '<p class="lead">Compare each day with the picture. Tap a day to change it.</p><div class="gcal">' + cal + '</div>' +
       '<p>This adds up to <b>' + r.total + '</b> working days (24 hours counts as 3, 16 as 2, 8 as 1). The Total column in the picture: <img class="gtot" src="' + cropURL(g.right + 2, b.y0, g.right + 5 * g.cw, b.y1, 3) + '" alt="Total column"></p>' +
-      act.runs.map(function (x) { return field('gl-' + x[0], mon + ' ' + (x[0] + 1) + (x[1] > x[0] ? '–' + (x[1] + 1) : '') + ' is yellow. What is the activity?', runLabel(x), 'data-run="' + x[0] + '" placeholder="e.g. Residency Bootcamp"'); }).join('') + notesHtml +
+      act.runs.map(function (x) { return field('gl-' + x[0], mon + ' ' + (x[0] + 1) + (x[1] > x[0] ? '–' + (x[1] + 1) : '') + ' is yellow. What is the activity?', runLabel(x), 'data-run="' + x[0] + '" placeholder="e.g. Residency Bootcamp"'); }).join('') + notesHtml + ocHtml +
       '<h2 class="gh">Who is on duty with you</h2>' + (names.length ? '' : '<p class="muted">Add the names in the list above to see names here.</p>') +
-      (shown.some(function (e) { return e.oc; }) ? '<p class="muted">' + (Object.keys(rem.oncall).length ? 'On call follows your notes for the consultants named there. For any other consultant it is a white cell with writing, which can also be leave: check the picture.' : 'On call is a consultant\u2019s white cell with writing wider than an X. The app cannot tell on call from leave. Paste the notes under the table above to fix this, or check the picture; after adding, open the day in Schedule to correct it.') + '</p>' : '') +
+      (shown.some(function (e) { return e.oc; }) ? '<p class="muted">' + (Object.keys(rem.oncall).length ? 'On call follows your notes for the consultants named there. For any other consultant it is a white cell with writing, which can also be leave: check the cells above.' : 'On call is a consultant\u2019s white cell with writing wider than an X. The app cannot tell on call from leave. Paste the notes under the table to fix this, or check the cells above.') + '</p>' : '') +
       (shown.length ? '<ul class="dlist">' + shown.map(function (e) {
         return '<li>' + chip(e) + '<span><b>' + esc(nice(e.iso)) + '</b> ' + esc(W.TYPES[e.type][0]) + '<small>' + esc(autoTime(e.iso, e.type, e.nextOff)) + '</small>' + (e.type === 'h24' || e.type === 'h16' ? '<small>' + esc(e.with ? 'With: ' + e.with : 'No resident on 24 or 16 hours with you') + '</small>' : '') + '<small>' + esc(e.cons ? 'Consultants: ' + e.cons : 'No consultant on duty') + '</small>' + (e.oc ? '<small>On call: ' + esc(e.oc) + '</small>' : '') + '</span></li>';
       }).join('') + '</ul>' : '<p class="muted">No 24-hour or 16-hour duty in your row.</p>') +
       '<label class="chk" for="gr-all"><input type="checkbox" id="gr-all"' + (cfg().consAll ? ' checked' : '') + '> List consultants on my 8-hour and activity days too</label>' +
       '<label class="chk" for="gr-act"><input type="checkbox" id="gr-act"' + (cfg().consAct ? ' checked' : '') + '> List consultants who are on another activity (yellow)</label>' +
-      '<h2 class="gh">Pictures of the roster</h2><p class="lead">Cut from your screenshot, nothing redrawn: your row; your row with everyone on shift on your 24-hour duties; and the same rows with only those dates. The screenshot is not kept, so make them before you tap Add to my schedule.</p>' +
+      '<h2 class="gh">Pictures of the roster</h2><p class="lead">Cut from your screenshot, nothing redrawn: your row; your row with everyone on shift on your 24-hour duties; and the same rows with only those dates. You can also make them later: open the last screenshot again from the top of this page.</p>' +
+      '<label class="chk" for="gr-v16"><input type="checkbox" id="gr-v16"' + (cfg().views16 ? ' checked' : '') + '> Count my 16-hour duties too</label>' +
       '<div class="acts"><button type="button" class="btn" id="gr-vgo">Make roster pictures</button></div><p id="gr-vsay" class="status" role="status" aria-live="polite"></p><div id="gr-vout"></div>' +
       '<div class="acts"><button type="button" class="btn btn--solid" id="gr-add">Add to my schedule</button></div></section>';
     if (G.views) paintViews();
+    shotSoon();
   }
   /* ----- Roster pictures (js/views.js): my row, my row with my duty mates, and the same with only my 24-hour dates ----- */
   var views = { items: [], seq: 0 };
@@ -892,13 +935,13 @@
   function vSay(m) { var s = $('gr-vsay'); if (s) s.textContent = m || ''; }
   function paintViews() {
     clearViews(); if (!G || G.me < 0 || !$('gr-vout')) return;
-    var id = views.seq, names = namesList(), labels = P.shortNames(G.cells.map(function (_, i) { return names[i] || ''; })), m = RV.mates(G.r.entries, labels, G.me);
+    var id = views.seq, names = namesList(), labels = P.shortNames(G.cells.map(function (_, i) { return names[i] || ''; })), h16 = !!cfg().views16, m = RV.mates(G.r.entries, labels, G.me, h16), dut = h16 ? '24 and 16-hour' : '24-hour';
     var mon = new Date(G.y, G.m, 1).toLocaleDateString('en-US', { month: 'short' }), v;
     try { v = RV.make(G.cv, G.g, { me: G.me, rows: m.rows, days: m.days }); } catch (e) { vSay('The pictures could not be made from this screenshot.'); return; }
     var tag = (cfg().name || P.surname(names[G.me] || '').last || 'me').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'me';
     var list = [[v.mine, 'roster_' + tag + '.png', 'Your row']], sc = v.mine.width / G.cv.width;
-    if (v.mates) list.push([v.mates, 'roster_' + tag + '_dutymates.png', 'Your row and your duty mates on your 24-hour duties']);
-    if (v.dates) list.push([v.dates, 'roster_' + tag + '_dutymates 2.png', 'The same, with only the dates of your 24-hour duties']);
+    if (v.mates) list.push([v.mates, 'roster_' + tag + '_dutymates.png', 'Your row and your duty mates on your ' + dut + ' duties']);
+    if (v.dates) list.push([v.dates, 'roster_' + tag + '_dutymates 2.png', 'The same, with only the dates of your ' + dut + ' duties']);
     list.forEach(function (x) { x[3] = Math.round(x[0].width / sc); });      // shown no smaller than six tenths of the screenshot's size; a wide one scrolls sideways
     Promise.all(list.map(function (x) { return new Promise(function (ok) { x[0].toBlob(function (b) { x[0].width = x[0].height = 0; ok(b); }, 'image/png'); }); })).then(function (blobs) {
       if (id !== views.seq || !$('gr-vout')) return;
@@ -909,7 +952,7 @@
         (m.unknown.length ? '<p class="muted">Not found in the table, left out: ' + esc(m.unknown.join(', ')) + '</p>' : '') +
         (v.cut ? '<p class="muted">The heading did not fit the last picture and is cut.</p>' : '') +
         '<div class="acts"><button type="button" class="btn btn--solid" id="gr-vsave">Save ' + (n > 1 ? 'all ' + n + ' pictures' : 'the picture') + '</button></div>';
-      vSay(!m.days.length ? 'No 24-hour duty in your row, so only your row is made.' : !m.rows.length ? 'No one is listed on your 24-hour duties, so only your row is made.' : n + ' pictures are ready. They follow the days as shown above: correct a day first if it is wrong.');
+      vSay(!m.days.length ? 'No ' + dut + ' duty in your row, so only your row is made.' : !m.rows.length ? 'No one is listed on your ' + dut + ' duties, so only your row is made.' : n + ' pictures are ready. They follow the days as shown above: correct a day first if it is wrong.');
     });
   }
   async function saveViews() {
@@ -945,9 +988,19 @@
     store.set('days', all); setRoster('row', G.me);
     var a = P.iso(new Date(G.y, G.m, 1)), z = P.iso(new Date(G.y, G.m, G.n)), now = monday(new Date());
     setWindow(now > a && now <= z ? now : a, 7);
+    clearTimeout(shotT); await shotPut();
     clearViews(); G = null; location.hash = '#/schedule';
   }
   function wireGrid() {
+    paintLast();
+    $('gr-last').addEventListener('click', async function (e) {
+      if (e.target.id === 'gr-forget') { if (await ask('Delete the last screenshot from this device? Your schedule stays.', 'Delete')) { await shotDel(); paintLast(); } }
+      else if (e.target.id === 'gr-reopen') {
+        var s = await shotGet(); if (!s || !$('gr-month')) return;
+        var ym = ymOf(s.y, s.m); $('gr-month').value = ym; $('gr-notes').value = monthNotes(ym);
+        loadGrid(new Blob([s.buf], { type: s.type }), s);
+      }
+    });
     $('gr-img').addEventListener('change', function (e) { var f = e.target.files[0]; e.target.value = ''; if (f) loadGrid(f); });
     $('gr-cons').addEventListener('change', function (e) { setRoster('cons', Math.max(0, parseInt(e.target.value, 10) || 0)); paintGrid(); });
     var nt = 0;      // repaint a moment after typing stops, never on blur: a repaint under a tap would lose the tap
@@ -970,9 +1023,15 @@
       if (!G) return;
       if (e.target.id === 'gr-row') { G.me = +e.target.value; if (G.me >= 0) setRoster('row', G.me); paintGrid(); }
       else if (e.target.id === 'gr-all') { setCfg('consAll', e.target.checked); paintGrid(); }
+      else if (e.target.id === 'gr-v16') { setCfg('views16', e.target.checked); if (G.views) paintViews(); }
+      else if (e.target.getAttribute('data-oc')) {
+        var key = e.target.getAttribute('data-oc'); if (e.target.checked) delete G.leave[key]; else G.leave[key] = 1;
+        paintGrid(); var bx = $('oc-' + key); if (bx) bx.focus({ preventScroll: true });
+      }
       else if (e.target.id === 'gr-act') { setCfg('consAct', e.target.checked); paintGrid(); }
     });
-    out.addEventListener('input', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-run'); if (G && k !== null && k !== undefined) G.labels[+k] = e.target.value; });
+    out.addEventListener('input', function (e) { var k = e.target.getAttribute && e.target.getAttribute('data-run'); if (G && k !== null && k !== undefined) { G.labels[+k] = e.target.value; shotSoon(); } });
+    out.addEventListener('toggle', function (e) { if (G && e.target.id === 'gr-oc' && e.target.open !== (G.ocOpen === undefined ? e.target.querySelectorAll('[data-oc]').length <= 12 : G.ocOpen)) G.ocOpen = e.target.open; }, true);
   }
   function paintPhoto() {
     var el = $('im-photo'); if (!el) return;

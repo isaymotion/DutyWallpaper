@@ -3,12 +3,12 @@
    mates  the same, with the rows of everyone on shift with me on my 24-hour duties, in the order of the table
    dates  the same rows, with only the dates of my 24-hour duties as columns (the heading is moved closer, or it would be cut)
    Duty mates count on the dates of my 24-hour duties only: residents on 24 or 16 hours that date, consultants on duty
-   (any hours) or on call that date. Not my 8-hour or activity days, and not consultants who are only at an activity. */
+   (any hours) or on call that date. With the tick box (h16) the dates of my 16-hour duties count too. Not my 8-hour or activity days, and not consultants who are only at an activity. */
 (function () {
   'use strict';
-  /* entries: DutyParse.roster().entries; labels: DutyParse.shortNames() of every row; me: my row.
+  /* entries: DutyParse.roster().entries; labels: DutyParse.shortNames() of every row; me: my row; h16: count my 16-hour duties too.
      -> { rows:[row indexes], why:{row:['7 with','18 8h','22 on call']}, days:[7,18,22,30], unknown:[names not found in the table] } */
-  function mates(entries, labels, me) {
+  function mates(entries, labels, me, h16) {
     var why = {}, days = [], unknown = [];
     function add(name, day, what) {
       var hit = false;
@@ -17,7 +17,7 @@
     }
     function list(s) { return String(s || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
     entries.forEach(function (e) {
-      if (e.type !== 'h24') return;
+      if (e.type !== 'h24' && !(h16 && e.type === 'h16')) return;
       var day = +e.iso.slice(8); days.push(day);
       list(e.with).forEach(function (w) { var t = /^(.+?)\s+16h$/.exec(w); add(t ? t[1] : w, day, t ? 'with, 16h' : 'with'); });
       list(String(e.cons || '').split('Activity:')[0].replace(/[\s;]+$/, '')).forEach(function (w) { var t = /^(.+?)\s+(\d+h)$/.exec(w); add(t ? t[1] : w, day, t ? t[2] : ''); });
