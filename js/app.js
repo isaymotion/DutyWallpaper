@@ -692,7 +692,7 @@
   var P = window.DutyParse, W = window.DutyDraw, DG = window.DutyGrid, inClaude = !!window.claude;
   var sampleApi = null, saveApi = null, sampleState = inClaude ? 'wait' : 'no';
   var PHONES = [['1290x2796', 'iPhone 14 Pro Max'], ['1290x2796b', 'iPhone 15 Plus, 15 Pro Max, 16 Plus'], ['1320x2868', 'iPhone 16 Pro Max, 17 Pro Max'], ['1206x2622', 'iPhone 16 Pro, 17, 17 Pro'], ['1179x2556', 'iPhone 14 Pro, 15, 15 Pro, 16'], ['1170x2532', 'iPhone 12, 13, 14'], ['1080x2400', 'Most Android phones']];
-  var DEF = { name: 'Navarro', label: 'First year', sub: 'MMWGH PPMH 3rd Batch', notes: 'Clock in 7:00 AM (8:00 AM for a Saturday or Sunday 24-hour duty).\n8-hour duty ends at 5:00 PM. 24-hour duty ends at 5:00 PM the next day, or 8:00 AM when the next day is a weekend or a day off.', wkStart: '7:00 AM', weStart: '8:00 AM', end: '5:00 PM', weOut: '8:00 AM', consAll: true, partners: false, phone: '1290x2796', mode: 'lock', top: 800, bottom: 330, topColor: '#000000', guides: true, n: 7, start: '' };
+  var DEF = { name: 'Navarro', label: 'First year', sub: 'MMWGH PPMH 3rd Batch', notes: 'Clock in 7:00 AM (8:00 AM for a Saturday or Sunday 24-hour duty).\n8-hour duty ends at 5:00 PM. 24-hour duty ends at 5:00 PM the next day, or 8:00 AM when the next day is a Saturday or Sunday.', wkStart: '7:00 AM', weStart: '8:00 AM', end: '5:00 PM', weOut: '8:00 AM', consAll: true, partners: false, phone: '1290x2796', mode: 'lock', top: 800, bottom: 330, topColor: '#000000', guides: true, n: 7, start: '' };
   var POST = { pre: 'OPU', duty: 'ACIU/Admitting', from: 'Wards', off: '' };
   function cfg() { var c = store.get('cfg', {}), o = {}; Object.keys(DEF).forEach(function (k) { o[k] = has(c, k) ? c[k] : DEF[k]; }); if (!o.start) o.start = monday(new Date()); return o; }
   function setCfg(k, v) { var c = store.get('cfg', {}); c[k] = v; store.set('cfg', c); }
@@ -708,7 +708,7 @@
     if (type === 'duty') return st + ' → ' + nx.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + c.end;
     if (type === 'h8' || type === 'act') return c.wkStart + ' – ' + c.end;
     if (type === 'h16') return st + ', 16 hours';
-    if (type === 'h24') return st + ' → ' + nx.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + (nextOff || nx.getDay() % 6 === 0 ? c.weOut : c.end);   // out in the morning before a weekend or a day off
+    if (type === 'h24') return st + ' → ' + nx.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + (nx.getDay() % 6 === 0 ? c.weOut : c.end);   // 5 PM before any weekday, even a day off; morning only before Saturday or Sunday
     return '';
   }
   function windowDays(c) { var a = days(), out = []; for (var i = 0; i < c.n; i++) { var iso = addDays(c.start, i); out.push({ iso: iso, d: a[iso] }); } return out; }
@@ -1047,7 +1047,7 @@
           '<label class="fld" for="c-top"><span>Space for the clock and widgets</span><input type="range" id="c-top" min="500" max="1200" step="10" value="' + c.top + '"></label>' +
           segGroup('ctop', 'Colour behind the clock', [['#000000', 'Black'], ['#1F3A5F', 'Navy'], ['#5A4632', 'Brown']], c.topColor) +
           '<label class="chk" for="c-bot"><input type="checkbox" id="c-bot"' + (c.bottom ? ' checked' : '') + '> Keep the flashlight and camera buttons clear</label>' : '') + '</div>' +
-      '<details class="card more"><summary>Usual duty hours</summary><p>Used when the table gives no hours. Days already added keep their times.</p><div class="stackf">' + field('c-wkStart', 'Weekday start', c.wkStart) + field('c-weStart', 'Saturday and Sunday start', c.weStart) + field('c-end', 'End', c.end) + field('c-weOut', 'End of a 24-hour duty before a weekend or day off', c.weOut) + '</div></details></div></div></div>';
+      '<details class="card more"><summary>Usual duty hours</summary><p>Used when the table gives no hours. Days already added keep their times.</p><div class="stackf">' + field('c-wkStart', 'Weekday start', c.wkStart) + field('c-weStart', 'Saturday and Sunday start', c.weStart) + field('c-end', 'End', c.end) + field('c-weOut', 'End of a 24-hour duty before a Saturday or Sunday', c.weOut) + '</div></details></div></div></div>';
   };
   function render() {
     var id = ++shot.seq;

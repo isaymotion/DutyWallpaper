@@ -4,6 +4,15 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.2.1',
+    date: '2026-12-28',
+    title: 'Clock-out after a 24-hour duty',
+    items: [
+      { type: 'correction', text: 'A 24-hour duty now ends at 5:00 PM whenever the next day is a weekday, even if that day is your day off. It ends at 8:00 AM only when the next day is a Saturday or Sunday. Days already added keep their old times: open the day in Schedule to change one.', href: '#/schedule' },
+      { type: 'correction', text: 'Wallpaper: the words On call no longer appear with nothing after them on days when no consultant is on call.', href: '#/wallpaper' }
+    ]
+  },
+  {
     version: '1.2.0',
     date: '2026-12-28',
     title: 'Consultants on every duty day, and on call',

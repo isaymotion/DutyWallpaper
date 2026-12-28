@@ -85,7 +85,7 @@ if (max && w > max) {
           box(812, y + gap, 456, bh, '#1F3A5F');
           var cl = [[d.cons ? 'CONSULTANTS ON DUTY' : 'CONSULTANTS ON CALL', 29, 1]];
           wrap(d.cons, 31, 420).slice(0, d.oc ? 4 : 5).forEach(function (x) { cl.push([x, 31, 0]); });
-          wrap((d.cons ? 'On call: ' : '') + (d.oc || ''), 29, 420).slice(0, d.cons ? 2 : 5).forEach(function (x) { cl.push([x, 29, 0]); });
+          if (d.oc) wrap((d.cons ? 'On call: ' : '') + (d.oc || ''), 29, 420).slice(0, d.cons ? 2 : 5).forEach(function (x) { cl.push([x, 29, 0]); });
           stack(cl, 1040, y + gap, bh, 'center', 428, f);
         }
       }

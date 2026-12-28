@@ -3,7 +3,7 @@ window.APP_META = {
   name: 'Duty Wallpaper',
   short: 'Duty Wall',
   tagline: 'Your duty schedule on your lock screen',
-  version: '1.2.0',
+  version: '1.2.1',
   repo: 'dutywallpaper',
   attribution: 'App created by Isabella Navarro, MD. Latest version December 2026. isaymotion@gmail.com'
 };
