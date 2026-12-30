@@ -781,9 +781,24 @@
 
   /* ----- Roster screenshot: one row per doctor, read on the device by colour (js/grid.js) ----- */
   var G = null, CYCLE = ['B', 'P', 'R', 'Y', 'x', ''], CTXT = { B: '24', P: '16', R: '8', Y: 'Act', x: 'X', o: '?', '': '–' };
-  function rosterCfg() { var r = store.get('roster', {}); return { names: r.names || '', cons: has(r, 'cons') ? r.cons : 12, row: has(r, 'row') ? r.row : -1, notes: r.notes || {} }; }   // notes: {'2027-01': the Notes/Remarks text of that month}
+  function rosterCfg() { var r = store.get('roster', {}); return { names: r.names || '', cons: has(r, 'cons') ? r.cons : 12, row: has(r, 'row') ? r.row : -1, notes: r.notes || {}, posts: r.posts || '' }; }   // notes: {'2027-01': the Notes/Remarks text of that month}
   function monthNotes(ym) { return rosterCfg().notes[ym] || ''; }
   function setMonthNotes(ym, text) { var all = {}, old = rosterCfg().notes; Object.keys(old).forEach(function (k) { all[k] = old[k]; }); if (text.trim()) all[ym] = text; else delete all[ym]; setRoster('notes', all); }
+  /* My posts for the year (roster.posts, the text she typed). A duty day gets the post of its date; days off and other activities get none. */
+  function myPosts() { return P.posts(rosterCfg().posts); }
+  function isDuty(t) { return t === 'h24' || t === 'h16' || t === 'h8' || t === 'pre' || t === 'duty' || t === 'from'; }
+  function postsRead() {
+    var ps = myPosts(), MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    if (!ps.parts.length && !ps.skipped.length) return '';
+    return (ps.parts.length ? '<p class="pread">Read as: ' + ps.parts.map(function (x) { return '<span><b>' + MN[x.m] + (x.a > 1 || x.b < 28 ? ' ' + x.a + '–' + x.b : '') + (x.y ? ' ' + x.y : '') + '</b> ' + esc(x.post) + '</span>'; }).join(' · ') + '</p>' : '') +
+      (ps.skipped.length ? '<p class="muted">Not read: ' + ps.skipped.map(esc).join(' · ') + '. Write each line as a month, a colon and the post.</p>' : '');
+  }
+  function fillPosts() {       // put the post on every duty day already saved that the posts cover
+    var ps = myPosts(), all = days(), n = 0;
+    Object.keys(all).forEach(function (k) { var d = all[k], p = d && isDuty(d.type) ? ps.at(k) : ''; if (p && d.post !== p) { d.post = p; n++; } });
+    if (n) store.set('days', all);
+    return n;
+  }
   function ymOf(y, m) { return y + '-' + (m < 9 ? '0' : '') + (m + 1); }
   function setRoster(k, v) { var r = rosterCfg(); r[k] = v; store.set('roster', r); }
   function namesList() { return rosterCfg().names.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
@@ -824,6 +839,9 @@
       '<label class="sr-only" for="gr-names">Names in the table</label><textarea id="gr-names" rows="6" spellcheck="false" autocapitalize="words" placeholder="Juan A. Dela Cruz, MD">' + esc(r.names) + '</textarea></details>' +
       '<details class="more" id="gr-rm"' + (nt ? ' open' : '') + '><summary>Notes under the table: activities and on call</summary><p>Type or paste the lines of the Notes/Remarks box for this month, one per line. They name your yellow days, add holidays, and say which consultant is on call. On iPhone, open the screenshot in Photos, press and hold the writing, tap Select All, then Copy, and paste it here.</p>' +
       '<label class="sr-only" for="gr-notes">Notes under the table</label><textarea id="gr-notes" rows="6" spellcheck="false" placeholder="Jan 8-10: Residency Bootcamp&#10;Jan 11 - Foundation Day (Non-working holiday)&#10;On-Call for Weekends, Holidays, Events:&#10;Jan 2 - Dr. Santos&#10;Jan 9 &amp; 21 - Dr. Garcia">' + esc(nt) + '</textarea></details>' +
+      '<details class="more" id="gr-ps"' + (r.posts ? ' open' : '') + '><summary>My posts for the year</summary><p>Your own row of the yearly posts table, a line for each month: the month, a colon, then the post. For a month split in two, put the dates in brackets. Each duty day you add then shows its post, for example 8H DUTY (Wards). The posts stay on this device.</p>' +
+      '<label class="sr-only" for="gr-posts">My posts for the year</label><textarea id="gr-posts" rows="6" spellcheck="false" placeholder="Jan 2027: Wards&#10;Feb 2027: ACIU/Admitting&#10;Mar 2027: OPU (1-15), ER/Triage (16-31)">' + esc(r.posts) + '</textarea>' +
+      '<div id="gr-pread">' + postsRead() + '</div><div class="acts"><button type="button" class="btn" id="gr-pfill">Put my posts on the days already saved</button></div><p class="muted" id="gr-psay" role="status"></p></details>' +
       '<div class="acts"><label class="btn btn--solid" for="gr-img">Choose screenshot</label><input class="sr-only" type="file" id="gr-img" accept="image/*"></div></div>';
   }
   function loadGrid(file, kept) {          // kept: the saved record, when the last screenshot is opened again
@@ -908,13 +926,17 @@
           return '<label class="occell" for="oc-' + key + '"><img src="' + cropURL(x0 + 1, rw.y0, x0 + g.cw - 1, rw.y1, Math.max(2, Math.min(5, 150 / g.cw))) + '" alt="The cell in the picture"><span><input type="checkbox" id="oc-' + key + '" data-oc="' + key + '"' + (G.leave[key] ? '' : ' checked') + '> ' + mon + ' ' + (d + 1) + '</span></label>';
         }).join('') + '</div></div>';
       }).join('') + '</details>';
+    var ps = myPosts(), pr = [];       // my post on each day of this month, as runs: [first day, last day, post]
+    for (var pd = 1; pd <= G.n; pd++) { var pp = ps.at(P.iso(new Date(G.y, G.m, pd))), pl = pr[pr.length - 1]; if (pl && pl[2] === pp) pl[1] = pd; else pr.push([pd, pd, pp]); }
+    pr = pr.filter(function (x) { return x[2]; });
+    var postHtml = '<p id="gr-post">' + (pr.length ? 'My post: ' + pr.map(function (x) { return '<b>' + esc(x[2]) + '</b>' + (pr.length > 1 || x[0] > 1 || x[1] < G.n ? ' (' + mon + ' ' + x[0] + '–' + x[1] + ')' : ''); }).join(', ') + '. It is written on each duty day.' : 'No post for ' + mon + ' ' + G.y + ' yet. To show it on each duty day, add it under My posts for the year, above.') + '</p>';
     say('Found your row. Compare it with the picture before adding.');
     out.innerHTML = '<section class="card stackf">' + callout() + pick +
       '<div class="gname"><img src="' + cropURL(0, b.y0, g.left, b.y1, 3) + '" alt="Your row in the picture, to check it is you"></div>' +
       '<div class="shot shot--fit"><img src="' + stripURL() + '" alt="The dates and your row from the picture, enlarged"></div>' +
       '<p class="lead">Compare each day with the picture. Tap a day to change it.</p><div class="gcal">' + cal + '</div>' +
       '<p>This adds up to <b>' + r.total + '</b> working days (24 hours counts as 3, 16 as 2, 8 as 1). The Total column in the picture: <img class="gtot" src="' + cropURL(g.right + 2, b.y0, g.right + 5 * g.cw, b.y1, 3) + '" alt="Total column"></p>' +
-      act.runs.map(function (x) { return field('gl-' + x[0], mon + ' ' + (x[0] + 1) + (x[1] > x[0] ? '–' + (x[1] + 1) : '') + ' is yellow. What is the activity?', runLabel(x), 'data-run="' + x[0] + '" placeholder="e.g. Residency Bootcamp"'); }).join('') + notesHtml + ocHtml +
+      act.runs.map(function (x) { return field('gl-' + x[0], mon + ' ' + (x[0] + 1) + (x[1] > x[0] ? '–' + (x[1] + 1) : '') + ' is yellow. What is the activity?', runLabel(x), 'data-run="' + x[0] + '" placeholder="e.g. Residency Bootcamp"'); }).join('') + postHtml + notesHtml + ocHtml +
       '<h2 class="gh">Who is on duty with you</h2>' + (names.length ? '' : '<p class="muted">Add the names in the list above to see names here.</p>') +
       (shown.some(function (e) { return e.oc; }) ? '<p class="muted">' + (Object.keys(rem.oncall).length ? 'On call follows your notes for the consultants named there. For any other consultant it is a white cell with writing, which can also be leave: check the cells above.' : 'On call is a consultant\u2019s white cell with writing wider than an X. The app cannot tell on call from leave. Paste the notes under the table to fix this, or check the cells above.') + '</p>' : '') +
       (shown.length ? '<ul class="dlist">' + shown.map(function (e) {
@@ -978,12 +1000,12 @@
     var es = G.r.entries, all = days(), act = actRuns(), clash = es.filter(function (e) { return all[e.iso] && all[e.iso].type; }).length;
     if (!es.length) { say('There is nothing to add from this row.', true); return; }
     if (clash && !(await ask(clash + (clash === 1 ? ' day already has a duty.' : ' days already have a duty.') + ' Replace with this table? Your events stay.', 'Replace'))) return;
-    all = days();
+    all = days(); var ps = myPosts();
     es.forEach(function (e) {
       var d = +e.iso.slice(8) - 1;
       var ev = evs(all[e.iso]);                         // a holiday from the notes becomes an event, once
       if (e.hol && ev.length < 2 && !ev.some(function (v) { return v.title === e.hol; })) ev.push({ title: e.hol, time: '', note: '', color: 'navy' });
-      all[e.iso] = { type: e.type, post: e.type === 'act' ? ((G.labels[act.of[d]] || '').trim() || e.act || '') : '', time: e.type === 'off' ? '' : autoTime(e.iso, e.type, e.nextOff), with: e.with, cons: e.cons, oc: e.oc, ev: ev };
+      all[e.iso] = { type: e.type, post: e.type === 'act' ? ((G.labels[act.of[d]] || '').trim() || e.act || '') : isDuty(e.type) ? ps.at(e.iso) : '', time: e.type === 'off' ? '' : autoTime(e.iso, e.type, e.nextOff), with: e.with, cons: e.cons, oc: e.oc, ev: ev };
     });
     store.set('days', all); setRoster('row', G.me);
     var a = P.iso(new Date(G.y, G.m, 1)), z = P.iso(new Date(G.y, G.m, G.n)), now = monday(new Date());
@@ -1011,6 +1033,11 @@
     function ymNow() { var mv = ($('gr-month').value || '').split('-'); return +mv[0] && +mv[1] ? ymOf(+mv[0], +mv[1] - 1) : ''; }
     $('gr-notes').addEventListener('input', function (e) { var ym = ymNow(); if (!ym) return; setMonthNotes(ym, e.target.value); clearTimeout(nt); nt = setTimeout(function () { if (G) paintGrid(); }, 700); });
     $('gr-month').addEventListener('change', function () { var ym = ymNow(); if (ym) $('gr-notes').value = monthNotes(ym); });
+    $('gr-posts').addEventListener('input', function (e) { setRoster('posts', e.target.value); $('gr-psay').textContent = ''; clearTimeout(nt); nt = setTimeout(function () { $('gr-pread').innerHTML = postsRead(); if (G) paintGrid(); }, 700); });
+    $('gr-pfill').addEventListener('click', function () {
+      var ps = myPosts(), n = ps.parts.length ? fillPosts() : 0;
+      $('gr-psay').textContent = !ps.parts.length ? 'Type your posts in the box first.' : n ? 'Done. ' + n + (n === 1 ? ' duty day now shows its post.' : ' duty days now show their post.') : 'Nothing to change: your saved duty days already show these posts, or none of them is in these months.';
+    });
     var out = $('im-out');
     out.addEventListener('click', function (e) {
       var b = e.target.closest('.gday');
@@ -1339,7 +1366,7 @@
     });
   };
   SEARCH_INDEX.push(
-    { title: 'Add schedule', text: 'Use a screenshot of the monthly roster, paste the duty table from Google Sheets or Excel, open a CSV file, or read a photo with Claude. Duty mates and consultants on duty. Notes and remarks under the table: other activities, yellow days, holidays, on call for weekends, holidays and events.', href: '#/import', kind: 'Screen' },
+    { title: 'Add schedule', text: 'Use a screenshot of the monthly roster, paste the duty table from Google Sheets or Excel, open a CSV file, or read a photo with Claude. Duty mates and consultants on duty. Notes and remarks under the table: other activities, yellow days, holidays, on call for weekends, holidays and events. My posts for the year: Wards, ACIU/Admitting, OPU, ER/Triage, the post of each month on every duty day.', href: '#/import', kind: 'Screen' },
     { title: 'Schedule', text: 'Edit days, duties, posts, times, who you are with, events, didactics, exams. Fill the duty rotation.', href: '#/schedule', kind: 'Screen' },
     { title: 'Wallpaper', text: 'Preview and save the lock screen picture for a phone or a tablet (iPad, Redmi Pad, Android tablets). Sideways (landscape), upright or both ways, 4 weeks on one picture, several pictures at once for the next 4 weeks and for all your devices. Clock space, name, notes, colours, usual duty hours.', href: '#/wallpaper', kind: 'Screen' });
   if (inClaude) {

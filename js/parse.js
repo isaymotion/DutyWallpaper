@@ -192,6 +192,34 @@
     });
     return out;
   }
+  /* My posts, a line per month, as in the yearly posts table: "Jan 2027: Wards", "Feb 2027: OPU (1-14), ER/Triage (15-28)", "Mar 1-15: OPU".
+     A line with only a year sets the year of the lines after it; a line with no year at all counts for every year.
+     -> { parts:[{y (0 = any year), m (0-11), a, b (days), post}], skipped:[lines], at(iso) -> the post of that date, '' when none } */
+  function posts(text) {
+    var out = { parts: [], skipped: [] }, yr = 0, last = null;      // last: the month of the line before, for a second line such as "ER/Triage (16-31)"
+    String(text || '').split(/\n/).forEach(function (raw) {
+      var line = clean(raw).replace(/^[-•*·]\s*/, ''); if (!line) return;
+      if (/^(19|20)\d{2}$/.test(line)) { yr = +line; return; }
+      var m = /^([A-Za-z]{3,9})\.?\s*(?:(\d{1,2})\s*(?:[-–—]|to)\s*(\d{1,2}))?\s*,?\s*((?:19|20)\d{2})?\s*[:\-–—]\s*(.+)$/i.exec(line), mo = m ? MON3.indexOf(m[1].slice(0, 3).toLowerCase()) : -1;
+      var re = /([^()]+?)\s*\(\s*(\d{1,2})\s*(?:[-–—]|to)\s*(\d{1,2})\s*\)/g, s, found = 0, y, rest;
+      if (mo < 0) {
+        if (last && /\(\s*\d{1,2}\s*(?:[-–—]|to)\s*\d{1,2}\s*\)\s*$/.test(line)) { y = last.y; mo = last.m; rest = line; }
+        else { if (!/^(resident|posts?|name)\b/i.test(line)) out.skipped.push(line); return; }
+      } else { y = m[4] ? +m[4] : yr; rest = clean(m[5]); last = { y: y, m: mo }; }
+      if (m && mo === MON3.indexOf(m[1].slice(0, 3).toLowerCase()) && m[2]) { out.parts.push({ y: y, m: mo, a: +m[2], b: +m[3], post: rest }); return; }
+      while ((s = re.exec(rest))) { var nm = clean(s[1].replace(/^[\s,;\/&]+|[\s,;]+$/g, '')); if (nm) { out.parts.push({ y: y, m: mo, a: +s[2], b: +s[3], post: nm }); found++; } }
+      if (!found) out.parts.push({ y: y, m: mo, a: 1, b: 31, post: rest });
+    });
+    out.at = function (isoDate) {
+      var p = String(isoDate).split('-'), y = +p[0], mo = +p[1] - 1, d = +p[2], got = [];
+      [1, 0].forEach(function (exact) {        // a line with the year wins over a line without one
+        if (got.length) return;
+        out.parts.forEach(function (x) { if (x.m === mo && d >= x.a && d <= x.b && (exact ? x.y === y : !x.y) && got.indexOf(x.post) < 0) got.push(x.post); });
+      });
+      return got.join(', ');
+    };
+    return out;
+  }
   /* Is "R. Reyes", "Dr. Reyes" or "De Leon" from the notes this person of the names list? */
   function isPerson(full, nm) {
     var s = surname(full), L = norm(s.last), q = norm(String(nm).replace(/^\s*(drs?|dra|doc)\b\.?\s*/i, '')), m = /^([a-z])\s+(.+)$/.exec(q);
@@ -245,5 +273,5 @@
     });
     return out;
   }
-  window.DutyParse = { parseText: parseText, parseHTML: parseHTML, toText: toText, read: read, iso: iso, roster: roster, remarks: remarks, shortNames: shortNames, findRow: findRow, surname: surname };
+  window.DutyParse = { parseText: parseText, parseHTML: parseHTML, toText: toText, read: read, iso: iso, roster: roster, remarks: remarks, posts: posts, shortNames: shortNames, findRow: findRow, surname: surname };
 })();

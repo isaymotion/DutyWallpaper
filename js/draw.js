@@ -178,7 +178,11 @@ if (max && w > max) {
       if (out.length > 3) out = out.slice(0, 2).concat(out.slice(2).join(' '));
       return out.map(function (l) { return [l, Math.max(11, p), 1]; });
     }
-    function title(d, T, px, ww, scale) { return d.type === 'act' && d.post ? two(label(d, T), px, ww, scale) : [[label(d, T), px, 1]]; }
+    function title(d, T, px, ww, scale) {      // a duty with a post that is too wide for one line: the duty, then the post under it
+      if (d.type === 'act' && d.post) return two(label(d, T), px, ww, scale);
+      if (d.post) { font(px * scale, 1); if (g.measureText(label(d, T)).width > ww) return [[T[0], px, 1]].concat(two(String(d.post), Math.round(px * .86), ww, scale)); }
+      return [[label(d, T), px, 1]];
+    }
     function evName(s) { return String(s || '').replace(/\s*\([^()]*holiday[^()]*\)\s*$/i, '') || String(s || ''); }
     function events(d) { return (d.ev || []).filter(function (e) { return e && (e.title || e.time || e.note); }); }
     var sub = range(o.days[0].iso, o.days[n - 1].iso) + (o.sub ? '  •  ' + o.sub : '');

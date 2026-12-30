@@ -4,6 +4,17 @@
    then bump APP_META.version, VERSION in sw.js, and "Latest version" in the footer / README. */
 window.APP_CHANGELOG = [
   {
+    version: '1.7.0',
+    date: '2026-12-30',
+    title: 'My posts for the year',
+    items: [
+      { type: 'feature', text: 'My posts for the year: in Add schedule, type your own row of the yearly posts table, a line for each month, such as "Jan 2027: Wards". Every duty day you add from a roster screenshot then shows its post, for example 8H DUTY (Wards).', href: '#/import' },
+      { type: 'feature', text: 'A month split in two is read with its dates in brackets, such as "Feb 2027: OPU (1-14), ER/Triage (15-28)". The review of the screenshot shows your post for that month before you add it.', href: '#/import' },
+      { type: 'feature', text: 'Put my posts on the days already saved: writes the post on duty days that are already in your schedule. Days off and other activities are left as they are.', href: '#/import' },
+      { type: 'update', text: 'On tablets held sideways, a post that does not fit beside the duty goes on its own line under it, so both stay large enough to read.' }
+    ]
+  },
+  {
     version: '1.6.0',
     date: '2026-12-29',
     title: 'On call or leave, and the last screenshot kept',
